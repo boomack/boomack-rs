@@ -1,4 +1,6 @@
 use std::path::Path;
+use std::io::{Read, stdin};
+use std::fs::File;
 use http_types::mime::Mime;
 use http_types::headers::{HeaderValues, ToHeaderValues};
 use super::cli::CommandLineArgs;
@@ -19,10 +21,8 @@ fn init_display_request_body(args: &CommandLineArgs) -> JsonMap {
     req
 }
 
-pub fn display_text(args: &CommandLineArgs, text: &str) -> Option<String> {
+fn display_json_request(args: &CommandLineArgs, body: JsonMap) -> Option<String> {
     let request_url = build_request_url(&args, "display");
-    let mut body = init_display_request_body(&args);
-    set_json_value(&mut body, "text", text);
     let agent = init_agent();
     match agent.post(&request_url).send_json(body)
     {
@@ -32,6 +32,18 @@ pub fn display_text(args: &CommandLineArgs, text: &str) -> Option<String> {
             None
         }
     }
+}
+
+pub fn display_text(args: &CommandLineArgs, text: &str) -> Option<String> {
+    let mut body = init_display_request_body(&args);
+    set_json_value(&mut body, "text", text);
+    display_json_request(args, body)
+}
+
+pub fn display_url(args: &CommandLineArgs, url: &str) -> Option<String> {
+    let mut body = init_display_request_body(&args);
+    set_json_value(&mut body, "src", url);
+    display_json_request(args, body)
 }
 
 fn build_stream_display_request_route(args: &CommandLineArgs) -> String {
@@ -46,31 +58,39 @@ fn build_stream_display_request_route(args: &CommandLineArgs) -> String {
     route
 }
 
-fn derive_content_type(given_type: Option<&str>, filename: &str) -> String {
-    if given_type.is_some() {
-        return String::from(given_type.unwrap());
-    }
+fn derive_content_type(filename: &str) -> Option<String> {
     let file_ext = Path::new(filename).extension();
     let guessed_type = file_ext
         .map(|ext| Mime::from_extension(ext.to_string_lossy().into_owned()))
         .unwrap_or(None)
         .map(|mime| String::from(HeaderValues::from_iter(mime.to_header_values().unwrap()).as_str()));
-    guessed_type.unwrap_or(String::from("application/octet-stream"))
+    guessed_type
 }
 
-pub fn display_file(args: &CommandLineArgs, filename: &str) -> Option<String> {
+fn display_stream<T: Read + Sized>(args: &CommandLineArgs, stream: T, content_type: Option<&str>) -> Option<String> {
     let route = build_stream_display_request_route(&args);
     let request_url = build_request_url(&args, &route);
     let agent = init_agent();
-    let content_type = derive_content_type(args.content_type.as_deref(), filename);
-    let req = agent.post(&request_url)
-        .set("Content-Type", &content_type);
-    let file_in = std::fs::File::open(Path::new(filename)).expect("Input file not found");
-    match req.send(file_in) {
+    let mut req = agent.post(&request_url);
+    req = req.set("Content-Type", content_type.unwrap_or("application/octet-stream"));
+    match req.send(stream) {
         Ok(res) => res.into_string().ok(),
         Err(error) => {
             println!("Error: {}", error);
             None
         }
     }
+}
+
+pub fn display_file(args: &CommandLineArgs, filename: &str) -> Option<String> {
+    let given_content_type = args.content_type.as_deref();
+    let derived_content_type = derive_content_type(filename);
+    let content_type = given_content_type.or(derived_content_type.as_deref());
+    let file_in = File::open(Path::new(filename)).expect("Input file not found");
+    display_stream(args, file_in, content_type)
+}
+
+pub fn display_stdin(args: &CommandLineArgs) -> Option<String> {
+    let std_in = stdin();
+    display_stream(args, std_in, args.content_type.as_deref())
 }

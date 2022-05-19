@@ -1,6 +1,6 @@
 use regex::Regex;
 use clap::{Parser, ArgGroup};
-use super::display::{display_text, display_file};
+use super::display::{display_text, display_url, display_file, display_stdin};
 
 const HTTP_URL_PATTERN: &str = r"https?://(?:[a-zA-Z]|[0-9]|[$-_@.&+]|[!*\(\),]|(?:%[0-9a-fA-F][0-9a-fA-F]))+";
 
@@ -69,28 +69,26 @@ pub fn dispatch_display_command(args: &CommandLineArgs) -> i32 {
         }
     }
 
+    let response_body: Option<String>;
+
     if let Some(text_input) = text_arg {
-        println!("Text Request: {}", text_input);
-        let response_body = display_text(&args, text_input);
-        let response_string = response_body.unwrap_or(String::from("No Response Body"));
-        if !response_string.is_empty() {
-            println!("Response: {}", response_string);
-        }
-        return 0;
+        // println!("Text Request: {}", text_input);
+        response_body = display_text(&args, text_input);
+    } else if let Some(file_input) = file_arg {
+        // println!("File Request: {}", file_input);
+        response_body = display_file(&args, file_input);
+    } else if let Some(url_input) = url_arg {
+        // println!("URL Request: {}", url_input);
+        response_body = display_url(&args, url_input);
+    } else {
+        // println!("Try reading from STDIN...");
+        response_body = display_stdin(&args);
     }
-    if let Some(file_input) = file_arg {
-        println!("File Request: {}", file_input);
-        let response_body = display_file(&args, file_input);
-        let response_string = response_body.unwrap_or(String::from("No Response Body"));
-        if !response_string.is_empty() {
-            println!("Response: {}", response_string);
-        }
-        return 0;
+
+    let response_string = response_body.unwrap_or(String::from("No Response Body"));
+    if !response_string.is_empty() {
+        println!("Response: {}", response_string);
     }
-    if let Some(url_input) = url_arg {
-        println!("URL Request: {}", url_input);
-        return 0;
-    }
-    println!("No Content At ALL! Should try reading from STDIN...");
-    return 1;
+
+    return 0;
 }
