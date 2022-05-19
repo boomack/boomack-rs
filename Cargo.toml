@@ -1,0 +1,22 @@
+[package]
+name = "boom"
+version = "0.1.0"
+
+authors = ["Tobias Kiertscher <dev@mastersign.de>"]
+description = "Client for Boomack"
+
+edition = "2021"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[profile.release]
+opt-level = "s"
+lto = true
+
+[dependencies]
+regex = { version = "1" }
+clap = { version = "3", features = ["derive", "unicode", "wrap_help"] }
+ureq = { version = "2", features = ["json", "charset", "native-tls" ] }
+native-tls = { version = "0.2" }
+http-types = { version = "2" }
+serde_json = "*"
