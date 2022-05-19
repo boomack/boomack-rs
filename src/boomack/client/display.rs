@@ -4,7 +4,7 @@ use http_types::headers::{HeaderValues, ToHeaderValues};
 use super::cli::CommandLineArgs;
 use super::api::*;
 
-fn init_display_request(args: &CommandLineArgs) -> JsonMap {
+fn init_display_request_body(args: &CommandLineArgs) -> JsonMap {
     let mut req = JsonMap::new();
     let (panel, slot) = parse_location(args.location.as_deref());
     if let Some(panel_id) = panel {
@@ -13,17 +13,17 @@ fn init_display_request(args: &CommandLineArgs) -> JsonMap {
     if let Some(slot_id) = slot {
         set_json_value(&mut req, "slot", slot_id);
     }
+    if let Some(content_type) = args.content_type.as_deref() {
+        set_json_value(&mut req, "type", content_type);
+    }
     req
 }
 
 pub fn display_text(args: &CommandLineArgs, text: &str) -> Option<String> {
     let request_url = build_request_url(&args, "display");
-    let mut body = init_display_request(&args);
+    let mut body = init_display_request_body(&args);
     set_json_value(&mut body, "text", text);
     let agent = init_agent();
-    if let Some(content_type) = args.content_type.as_deref() {
-        set_json_value(&mut body, "type", content_type);
-    }
     match agent.post(&request_url).send_json(body)
     {
         Ok(res) => res.into_string().ok(),
