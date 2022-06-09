@@ -4,6 +4,7 @@ use std::env::{current_dir};
 use std::net::{Ipv4Addr, Ipv6Addr};
 use http_types::url::{Url, Host};
 use clap::{Parser, ArgGroup};
+use super::structs::*;
 use super::display::{display_text, display_url, display_file, display_stdin};
 
 const DEFAULT_API_URL: &str = "http://127.0.0.1:3000";
@@ -38,8 +39,9 @@ fn has_local_host(url_str: &str) -> bool {
 #[clap(group(ArgGroup::new("input").args(&["text", "url", "file"])))]
 pub struct CommandLineArgs {
 
-    #[clap(long = "api", default_value_t=String::from(DEFAULT_API_URL),
-           help = "Base URL of the Boomack server")]
+    #[clap(long = "api",
+           help = "Base URL of the Boomack server",
+           default_value_t=String::from(DEFAULT_API_URL))]
     pub api_url: String,
 
     #[clap(short, long,
@@ -64,6 +66,11 @@ pub struct CommandLineArgs {
     #[clap(short = 't', long = "type", value_name="MIME_TYPE",
            help = "MIME type of the content")]
     pub content_type: Option<String>,
+
+    #[clap(short = 'o', long = "options", value_name="OPTION",
+           help = "Options as key=value pair(s) or as YAML map",
+           takes_value = true, multiple_values = true, multiple_occurrences = true)]
+    pub options: Vec<String>,
 }
 
 pub fn parse_cli_args() -> CommandLineArgs {
@@ -92,6 +99,8 @@ pub fn dispatch_display_command(args: &CommandLineArgs) -> i32 {
     let mut url_arg: Option<&str> = args.url.as_deref();
     let mut file_arg: Option<&str> = args.file.as_deref();
 
+    println!("{:?}", args.options);
+
     if text_arg.is_none() && url_arg.is_none() && file_arg.is_none() {
         if let Some(auto_content) = args.auto_content.as_deref() {
             // check in order of effort
@@ -108,24 +117,36 @@ pub fn dispatch_display_command(args: &CommandLineArgs) -> i32 {
         }
     }
 
+    let mut stdin_consumed = false;
+    let options: JsonMap;
+    {
+        let option_layers = args.options.clone().into_iter()
+            .map(|o| parse_structure(&o, true, &mut stdin_consumed, Some(parse_kvp_lines)));
+        options = merge_layers(option_layers);
+        print!("OPTIONS: {:?}", options);
+    }
+
     let response_body: Option<String>;
 
     if let Some(text_input) = text_arg {
         // println!("Text Request: {}", text_input);
-        response_body = display_text(&args, text_input);
+        response_body = display_text(&args, options, text_input);
     } else if let Some(file_input) = file_arg {
         response_body = if has_local_host(&args.api_url) {
             println!("File Request as File URL: {}", file_input);
-            display_url(&args, &file_url(file_input))
+            display_url(&args, options, &file_url(file_input))
         } else {
             println!("File Request as Stream: {}", file_input);
             display_file(&args, file_input)
         }
     } else if let Some(url_input) = url_arg {
         // println!("URL Request: {}", url_input);
-        response_body = display_url(&args, url_input);
+        response_body = display_url(&args, options, url_input);
     } else {
-        // println!("Try reading from STDIN...");
+        println!("Try reading from STDIN...");
+        if stdin_consumed {
+            panic!("Can not read display content from STDIN, because STDIN was already consumed for an option");
+        }
         response_body = display_stdin(&args);
     }
 

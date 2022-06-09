@@ -3,14 +3,16 @@ use std::io::{Read, stdin};
 use std::fs::File;
 use http_types::mime::Mime;
 use http_types::headers::{HeaderValues, ToHeaderValues};
-// use serde_json::json;
 use super::cli::CommandLineArgs;
+use super::structs::*;
 use super::api::*;
 
-fn init_display_request_body(args: &CommandLineArgs) -> JsonMap {
+fn init_display_request_body(args: &CommandLineArgs, options: JsonMap) -> JsonMap {
     let mut req = JsonMap::new();
     let (panel, slot) = parse_location(args.location.as_deref());
-    // set_json_value(&mut req, "options", json!({ "debug": true }));
+    if !options.is_empty() {
+        set_json_obj_value(&mut req, "options", options);
+    }
     if let Some(panel_id) = panel {
         set_json_str_value(&mut req, "panel", panel_id);
     }
@@ -36,14 +38,14 @@ fn display_json_request(args: &CommandLineArgs, body: JsonMap) -> Option<String>
     }
 }
 
-pub fn display_text(args: &CommandLineArgs, text: &str) -> Option<String> {
-    let mut body = init_display_request_body(&args);
+pub fn display_text(args: &CommandLineArgs, options: JsonMap, text: &str) -> Option<String> {
+    let mut body = init_display_request_body(&args, options);
     set_json_str_value(&mut body, "text", text);
     display_json_request(args, body)
 }
 
-pub fn display_url(args: &CommandLineArgs, url: &str) -> Option<String> {
-    let mut body = init_display_request_body(&args);
+pub fn display_url(args: &CommandLineArgs, options: JsonMap, url: &str) -> Option<String> {
+    let mut body = init_display_request_body(&args, options);
     set_json_str_value(&mut body, "src", url);
     display_json_request(args, body)
 }
