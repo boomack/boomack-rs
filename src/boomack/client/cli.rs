@@ -1,14 +1,36 @@
-use regex::Regex;
+use std::string::{String};
+use std::path::{Path};
+use std::env::{current_dir};
+use std::net::{Ipv4Addr, Ipv6Addr};
+use http_types::url::{Url, Host};
 use clap::{Parser, ArgGroup};
 use super::display::{display_text, display_url, display_file, display_stdin};
 
-const HTTP_URL_PATTERN: &str = r"https?://(?:[a-zA-Z]|[0-9]|[$-_@.&+]|[!*\(\),]|(?:%[0-9a-fA-F][0-9a-fA-F]))+";
-
 const DEFAULT_API_URL: &str = "http://127.0.0.1:3000";
 
-fn is_http_url(url: &str) -> bool {
-    let re = Regex::new(HTTP_URL_PATTERN).unwrap();
-    return re.is_match(url);
+fn as_url(url_str: &str) -> Option<Url> {
+    match Url::parse(url_str) {
+        Ok(url) => Some(url),
+        Err(_) => None
+    }
+}
+
+fn is_http_url(url_str: &str) -> bool {
+    as_url(url_str).map_or(false,
+        |url| url.scheme() == "http" || url.scheme() == "https")
+}
+
+fn host_is_local(url: &Url) -> bool {
+    url.host().map_or(false,
+        |host| match host {
+            Host::Domain(dn) => dn == "localhost",
+            Host::Ipv4(ipv4) => ipv4 == Ipv4Addr::LOCALHOST,
+            Host::Ipv6(ipv6) => ipv6 == Ipv6Addr::LOCALHOST,
+        })
+}
+
+fn has_local_host(url_str: &str) -> bool {
+    as_url(url_str).map_or(false, |url| host_is_local(&url))
 }
 
 #[derive(Debug, Parser)]
@@ -48,6 +70,23 @@ pub fn parse_cli_args() -> CommandLineArgs {
     CommandLineArgs::parse()
 }
 
+fn absolute_file_path(file_path: &str) -> String {
+    let path = Path::new(file_path);
+    if path.is_relative() {
+        if let Ok(cwd) = current_dir() {
+            return String::from(
+                cwd.join(path).to_str().unwrap_or(file_path));
+        }
+    }
+    String::from(file_path)
+}
+
+fn file_url(file_path: &str) -> String {
+    let mut result = String::from("file://");
+    result += &absolute_file_path(file_path);
+    result
+}
+
 pub fn dispatch_display_command(args: &CommandLineArgs) -> i32 {
     let mut text_arg: Option<&str> = args.text.as_deref();
     let mut url_arg: Option<&str> = args.url.as_deref();
@@ -59,7 +98,7 @@ pub fn dispatch_display_command(args: &CommandLineArgs) -> i32 {
             if is_http_url(auto_content) {
                 url_arg = Some(auto_content);
             } else {
-                let file_path = std::path::Path::new(&auto_content);
+                let file_path = Path::new(&auto_content);
                 if file_path.is_file() {
                     file_arg = Some(auto_content);
                 } else {
@@ -75,8 +114,13 @@ pub fn dispatch_display_command(args: &CommandLineArgs) -> i32 {
         // println!("Text Request: {}", text_input);
         response_body = display_text(&args, text_input);
     } else if let Some(file_input) = file_arg {
-        // println!("File Request: {}", file_input);
-        response_body = display_file(&args, file_input);
+        response_body = if has_local_host(&args.api_url) {
+            println!("File Request as File URL: {}", file_input);
+            display_url(&args, &file_url(file_input))
+        } else {
+            println!("File Request as Stream: {}", file_input);
+            display_file(&args, file_input)
+        }
     } else if let Some(url_input) = url_arg {
         // println!("URL Request: {}", url_input);
         response_body = display_url(&args, url_input);

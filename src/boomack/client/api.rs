@@ -36,7 +36,31 @@ pub fn parse_location(location: Option<&str>) -> (Option<&str>, Option<&str>) {
 
 pub type JsonMap = serde_json::Map<String, serde_json::Value>;
 
-pub fn set_json_value(map: &mut JsonMap, key: &str, value: &str)
-{
-    map.insert(String::from(key), serde_json::Value::String(String::from(value)));
+pub fn set_json_value(map: &mut JsonMap, key: &str, value: serde_json::Value) {
+    map.insert(String::from(key), value);
 }
+
+pub fn set_json_str_value(map: &mut JsonMap, key: &str, value: &str)
+{
+    set_json_value(map, key, serde_json::Value::String(String::from(value)));
+}
+
+// pub fn set_json_bool_value(map: &mut JsonMap, key: &str, value: bool)
+// {
+//     set_json_value(map, key, serde_json::Value::Bool(value));
+// }
+
+// pub fn set_json_num_value(map: &mut JsonMap, key: &str, value: f64) {
+//     set_json_value(map, key, match serde_json::Number::from_f64(value) {
+//         Some(n) => serde_json::Value::Number(n),
+//         None => serde_json::Value::Null,
+//     });
+// }
+
+// pub fn set_json_obj_value(map: &mut JsonMap, key: &str, value: JsonMap) {
+//     set_json_value(map, key, serde_json::Value::Object(value));
+// }
+
+// pub fn set_json_arr_value(map: &mut JsonMap, key: &str, value: Vec<serde_json::Value>) {
+//     set_json_value(map, key, serde_json::Value::Array(value));
+// }

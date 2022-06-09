@@ -14,7 +14,6 @@ opt-level = "s"
 lto = true
 
 [dependencies]
-regex = { version = "1" }
 clap = { version = "3", features = ["derive", "unicode", "wrap_help"] }
 ureq = { version = "2", features = ["json", "charset", "native-tls" ] }
 native-tls = { version = "0.2" }
