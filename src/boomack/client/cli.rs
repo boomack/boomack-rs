@@ -95,11 +95,11 @@ fn file_url(file_path: &str) -> String {
 }
 
 pub fn dispatch_display_command(args: &CommandLineArgs) -> i32 {
+    // println!("RAW OPTIONS: {:?}", args.options);
+
     let mut text_arg: Option<&str> = args.text.as_deref();
     let mut url_arg: Option<&str> = args.url.as_deref();
     let mut file_arg: Option<&str> = args.file.as_deref();
-
-    println!("{:?}", args.options);
 
     if text_arg.is_none() && url_arg.is_none() && file_arg.is_none() {
         if let Some(auto_content) = args.auto_content.as_deref() {
@@ -123,7 +123,7 @@ pub fn dispatch_display_command(args: &CommandLineArgs) -> i32 {
         let option_layers = args.options.clone().into_iter()
             .map(|o| parse_structure(&o, true, &mut stdin_consumed, Some(parse_kvp_lines)));
         options = merge_layers(option_layers);
-        print!("OPTIONS: {:?}", options);
+        // println!("OPTIONS: {:?}", options);
     }
 
     let response_body: Option<String>;
@@ -133,17 +133,17 @@ pub fn dispatch_display_command(args: &CommandLineArgs) -> i32 {
         response_body = display_text(&args, options, text_input);
     } else if let Some(file_input) = file_arg {
         response_body = if has_local_host(&args.api_url) {
-            println!("File Request as File URL: {}", file_input);
+            // println!("File Request as File URL: {}", file_input);
             display_url(&args, options, &file_url(file_input))
         } else {
-            println!("File Request as Stream: {}", file_input);
+            // println!("File Request as Stream: {}", file_input);
             display_file(&args, file_input)
         }
     } else if let Some(url_input) = url_arg {
         // println!("URL Request: {}", url_input);
         response_body = display_url(&args, options, url_input);
     } else {
-        println!("Try reading from STDIN...");
+        // println!("Try reading from STDIN...");
         if stdin_consumed {
             panic!("Can not read display content from STDIN, because STDIN was already consumed for an option");
         }

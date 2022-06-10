@@ -1,7 +1,7 @@
 use std::io::{Read, stdin};
 use std::path::{Path};
 use std::fs::{read_to_string};
-use yaml_rust::{YamlLoader, Yaml};
+use yaml_rust::{YamlLoader, Yaml, ScanError};
 use regex::{Regex};
 
 type JVal = serde_json::Value;
@@ -82,17 +82,13 @@ fn value_to_json_value(v: &str) -> JVal {
     }
 }
 
-const NEW_LINE: &str = "\r\n|\r|\n";
-
 pub fn parse_kvp_lines(s: &str) -> JsonMap {
     let mut result = JsonMap::new();
-    let nl = Regex::new(NEW_LINE).unwrap();
-    println!("KVP: {:?}", s);
-    for line in nl.split(s) {
-        println!("LINE: {:?}", line);
+    for line in s.lines() {
+        if line.len() == 0 || line.starts_with("#") { continue; }
         match key_value_pair(line) {
             Some((k, v)) => { result.insert(k, v); },
-            None => { },
+            None => { panic!("Failed to parse key-value-pair: {}", line); },
         }
     }
     result
@@ -106,7 +102,7 @@ fn is_stdin_indicator(s: &str) -> bool {
 
 const MAX_FILEPATH_LENGTH: usize = 1023;
 
-fn yaml_to_json(yaml: Vec<Yaml>) -> JsonMap {
+fn yaml_to_json(yaml: Yaml) -> Option<JsonMap> {
     fn y2j(y: Yaml) -> JVal {
         match y {
             Yaml::Null | Yaml::BadValue | Yaml::Alias(_) => JVal::Null,
@@ -134,14 +130,13 @@ fn yaml_to_json(yaml: Vec<Yaml>) -> JsonMap {
         }
     }
 
-    let mut results: Vec<JsonMap> = Vec::new();
-    for doc in yaml {
-        let jv = y2j(doc);
-        if let JVal::Object(map) = jv {
-            results.push(map);
-        }
-    }
-    merge_layers(results.into_iter())
+    let jv = y2j(yaml);
+    if let JVal::Object(map) = jv { Some(map) } else { None }
+}
+
+fn yaml_docs_to_json(yaml_docs: Vec<Yaml>) -> impl Iterator<Item=JsonMap>
+{
+    yaml_docs.into_iter().filter_map(yaml_to_json)
 }
 
 pub fn parse_structure<F>(s: &str,
@@ -157,7 +152,7 @@ pub fn parse_structure<F>(s: &str,
         let mut stdin_str = String::new();
         match stdin().read_to_string(&mut stdin_str) {
             Err(err) => {
-                print!("{:?}", err);
+                println!("{:?}", err);
                 panic!("Failed to read from STDIN");
             },
             _ => {
@@ -173,33 +168,45 @@ pub fn parse_structure<F>(s: &str,
                     ext_input = Some(file_content);
                 },
                 Err(err) => {
-                    print!("{:?}", err);
+                    println!("{:?}", err);
                     panic!("Failed to read file: {:?}", path);
                 }
             };
         }
     }
+
+    fn is_just_a_string(yaml_docs: &Vec<Yaml>) -> bool {
+        yaml_docs.len() == 1 && matches!(yaml_docs[0], Yaml::String(_))
+    }
+
+    fn contains_bad_result(yaml_docs: &Vec<Yaml>) -> bool {
+        yaml_docs.iter().any(|doc| matches!(doc, Yaml::BadValue))
+    }
+
     let input = ext_input.as_deref().unwrap_or(s);
-    match YamlLoader::load_from_str(input) {
-        // TODO recognize bad values in yaml result as parse error
-        Ok(yaml_data) => yaml_to_json(yaml_data),
-        Err(err) => {
-            if let Some(parser) = parser {
-                parser(input)
-            } else {
-                print!("{:?}", err);
-                panic!("Failed to parse YAML");
-            }
+
+    let fallback_from_yaml = |err: Option<ScanError>| {
+        if let Some(parser) = parser {
+            return parser(input)
+        } else if let Some(err) = err {
+            println!("{:?}", err);
         }
+        panic!("Failed to parse YAML");
+    };
+
+    match YamlLoader::load_from_str(input) {
+        Ok(yaml_data) if contains_bad_result(&yaml_data) => panic!("Invalid YAML"),
+        Ok(yaml_data) if is_just_a_string(&yaml_data) => fallback_from_yaml(None),
+        Ok(yaml_data) => merge_layers(yaml_docs_to_json(yaml_data)),
+        Err(err) => fallback_from_yaml(Some(err)),
     }
 }
 
 pub fn merge_layers<T>(layers: T) -> JsonMap
-    where T : Iterator<Item=JsonMap>
+    where T : IntoIterator<Item=JsonMap>
 {
     let mut result = JsonMap::new();
     for layer in layers {
-        println!("LAYER: {:?}", layer);
         for (k, v) in layer {
             result.insert(k, v);
         }
