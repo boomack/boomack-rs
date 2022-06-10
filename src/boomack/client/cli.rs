@@ -142,7 +142,7 @@ pub fn dispatch_display_command(args: &CommandLineArgs) -> i32 {
             display_url(&args, options, &file_url(file_input))
         } else {
             // println!("File Request as Stream: {}", file_input);
-            display_file(&args, file_input)
+            display_file(&args, options, file_input)
         }
     } else if let Some(url_input) = url_arg {
         // println!("URL Request: {}", url_input);
@@ -152,7 +152,7 @@ pub fn dispatch_display_command(args: &CommandLineArgs) -> i32 {
         if stdin_consumed {
             panic!("Can not read display content from STDIN, because STDIN was already consumed for an option");
         }
-        response_body = display_stdin(&args);
+        response_body = display_stdin(&args, options);
     }
 
     let response_string = response_body.unwrap_or(String::from("No Response Body"));

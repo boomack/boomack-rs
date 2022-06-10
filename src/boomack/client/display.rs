@@ -71,12 +71,17 @@ fn derive_content_type(filename: &str) -> Option<String> {
     guessed_type
 }
 
-fn display_stream<T: Read + Sized>(args: &CommandLineArgs, stream: T, content_type: Option<&str>) -> Option<String> {
+fn display_stream<T: Read + Sized>(args: &CommandLineArgs, options: JsonMap, stream: T, content_type: Option<&str>) -> Option<String> {
     let route = build_stream_display_request_route(&args);
     let request_url = build_request_url(&args, &route);
     let agent = init_agent();
     let mut req = agent.post(&request_url);
     req = req.set("Content-Type", content_type.unwrap_or("application/octet-stream"));
+    if !options.is_empty() {
+        let json_options = serde_json::to_string(&options).unwrap();
+        let b64_options = base64::encode(json_options);
+        req = req.set("X-Boomack-Options", &b64_options);
+    }
     match req.send(stream) {
         Ok(res) => res.into_string().ok(),
         Err(error) => {
@@ -86,15 +91,15 @@ fn display_stream<T: Read + Sized>(args: &CommandLineArgs, stream: T, content_ty
     }
 }
 
-pub fn display_file(args: &CommandLineArgs, filename: &str) -> Option<String> {
+pub fn display_file(args: &CommandLineArgs, options: JsonMap, filename: &str) -> Option<String> {
     let given_content_type = args.content_type.as_deref();
     let derived_content_type = derive_content_type(filename);
     let content_type = given_content_type.or(derived_content_type.as_deref());
     let file_in = File::open(Path::new(filename)).expect("Input file not found");
-    display_stream(args, file_in, content_type)
+    display_stream(args, options, file_in, content_type)
 }
 
-pub fn display_stdin(args: &CommandLineArgs) -> Option<String> {
+pub fn display_stdin(args: &CommandLineArgs, options: JsonMap) -> Option<String> {
     let std_in = stdin();
-    display_stream(args, std_in, args.content_type.as_deref())
+    display_stream(args, options, std_in, args.content_type.as_deref())
 }
