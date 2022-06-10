@@ -16,9 +16,8 @@ lto = true
 [dependencies]
 regex = "1"
 clap = { version = "3", features = ["derive", "unicode", "wrap_help"] }
-ureq = { version = "2", features = ["json", "charset", "native-tls" ] }
-native-tls = { version = "0.2" }
 http-types = { version = "2" }
+ureq = { version = "2", features = ["json", "charset", "native-certs" ] }
 base64 = "*"
 serde_json = "*"
 yaml-rust = "0.4"
