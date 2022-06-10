@@ -60,6 +60,11 @@ pub struct CommandLineArgs {
            help = "File content")]
     pub file: Option<String>,
 
+    #[clap(long = "no-file-url",
+           help = "Prevents passing a file:// URL in case a file is displayed and the server is localhost",
+           takes_value = false)]
+    pub no_file_url: bool,
+
     #[clap(help = "Auto content: URL, filename, or text")]
     pub auto_content: Option<String>,
 
@@ -132,7 +137,7 @@ pub fn dispatch_display_command(args: &CommandLineArgs) -> i32 {
         // println!("Text Request: {}", text_input);
         response_body = display_text(&args, options, text_input);
     } else if let Some(file_input) = file_arg {
-        response_body = if has_local_host(&args.api_url) {
+        response_body = if !args.no_file_url && has_local_host(&args.api_url) {
             // println!("File Request as File URL: {}", file_input);
             display_url(&args, options, &file_url(file_input))
         } else {
