@@ -56,7 +56,7 @@ pub struct CommandLineArgs {
            help = "URL content")]
     pub url: Option<String>,
 
-    #[clap(short = 'f', long = "file", value_name="PATH",
+    #[clap(short = 'f', long = "file", value_name = "PATH",
            help = "File content")]
     pub file: Option<String>,
 
@@ -68,12 +68,43 @@ pub struct CommandLineArgs {
     #[clap(help = "Auto content: URL, filename, or text")]
     pub auto_content: Option<String>,
 
-    #[clap(short = 't', long = "type", value_name="MIME_TYPE",
+    #[clap(short = 't', long = "type", value_name = "MIME_TYPE",
            help = "MIME type of the content")]
     pub content_type: Option<String>,
 
+    #[clap(short = 'x', long = "extend", value_name = "POSITION",
+           help = "Position where to add to existing content in the target slot",
+           possible_values = ["start", "end"])]
+    pub extend: Option<String>,
+
+    #[clap(long = "prepend",
+           help = "Same as --extend start",
+           takes_value = false)]
+    pub prepend: bool,
+
+    #[clap(long = "append",
+           help = "Same as --extend end",
+           takes_value = false)]
+    pub append: bool,
+
+    #[clap(short = 'c', long ="cache", value_name = "MODE",
+           help = "Specifies the intended caching on the server",
+           possible_values = ["auto", "memory", "file"])]
+    pub caching: Option<String>,
+
+    #[clap(short = 'e', long = "embed",
+           help = "A switch to state the intention, \
+                   that the media content should be embedded \
+                   into the HTML and not referenced as a resource",
+           takes_value = false)]
+    pub embed : bool,
+
+    #[clap(short = 'p', long = "presets", value_name = "PRESET",
+           help = "One or more IDs of presets to apply")]
+    pub presets: Vec<String>,
+
     #[clap(short = 'o', long = "options", value_name="OPTION",
-           help = "Options as key=value pair(s) or as YAML map",
+           help = "Options as key=value pair(s) or as a YAML map",
            takes_value = true, multiple_values = true, multiple_occurrences = true)]
     pub options: Vec<String>,
 }
