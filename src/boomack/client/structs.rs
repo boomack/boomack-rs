@@ -152,7 +152,7 @@ pub fn parse_structure<F>(s: &str,
         let mut stdin_str = String::new();
         match stdin().read_to_string(&mut stdin_str) {
             Err(err) => {
-                println!("{:?}", err);
+                eprintln!("{:?}", err);
                 panic!("Failed to read from STDIN");
             },
             _ => {
@@ -168,7 +168,7 @@ pub fn parse_structure<F>(s: &str,
                     ext_input = Some(file_content);
                 },
                 Err(err) => {
-                    println!("{:?}", err);
+                    eprintln!("{:?}", err);
                     panic!("Failed to read file: {:?}", path);
                 }
             };
@@ -189,7 +189,7 @@ pub fn parse_structure<F>(s: &str,
         if let Some(parser) = parser {
             return parser(input)
         } else if let Some(err) = err {
-            println!("{:?}", err);
+            eprintln!("{:?}", err);
         }
         panic!("Failed to parse YAML");
     };
