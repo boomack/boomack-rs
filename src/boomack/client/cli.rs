@@ -108,6 +108,11 @@ pub struct CommandLineArgs {
            takes_value = true, multiple_values = true, multiple_occurrences = true)]
     pub options: Vec<String>,
 
+    // #[clap(short = 'r', long = "raw",
+    //        help = "Send content directly as JSON request. Ignores all options but --string and --file.",
+    //        takes_value = false)]
+    // pub raw: bool,
+
     #[clap(long = "debug",
            help = "Display debug information instead of the actual media item",
            takes_value = false)]
