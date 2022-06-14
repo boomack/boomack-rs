@@ -19,10 +19,10 @@ pub fn set_json_str_value(map: &mut JsonMap, key: &str, value: &str)
     set_json_value(map, key, JVal::String(String::from(value)));
 }
 
-// pub fn set_json_bool_value(map: &mut JsonMap, key: &str, value: bool)
-// {
-//     set_json_value(map, key, JVal::Bool(value));
-// }
+pub fn set_json_bool_value(map: &mut JsonMap, key: &str, value: bool)
+{
+    set_json_value(map, key, JVal::Bool(value));
+}
 
 fn f64_to_json(v: f64) -> Option<JVal> {
     serde_json::Number::from_f64(v).map(JVal::Number)
@@ -51,9 +51,16 @@ pub fn set_json_obj_value(map: &mut JsonMap, key: &str, value: JsonMap) {
     set_json_value(map, key, JVal::Object(value));
 }
 
-// pub fn set_json_arr_value(map: &mut JsonMap, key: &str, value: Vec<JVal>) {
-//     set_json_value(map, key, JVal::Array(value));
-// }
+pub fn set_json_arr_value(map: &mut JsonMap, key: &str, value: Vec<JVal>) {
+    set_json_value(map, key, JVal::Array(value));
+}
+
+pub fn set_json_str_arr_value<I>(map: &mut JsonMap, key: &str, value: I)
+    where I: IntoIterator, I::Item: AsRef<str>
+{
+    set_json_arr_value(map, key,
+        value.into_iter().map(|x| JVal::String(String::from(x.as_ref()))).collect());
+}
 
 const KEY_VALUE_PAIR_PATTERN: &str = r"^([a-zA-Z0-9_-]+)\s*=\s*(.+)$";
 

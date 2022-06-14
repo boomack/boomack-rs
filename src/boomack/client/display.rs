@@ -7,9 +7,32 @@ use super::cli::CommandLineArgs;
 use super::structs::*;
 use super::api::*;
 
-fn init_display_request_body(args: &CommandLineArgs, options: JsonMap) -> JsonMap {
+fn init_predefined_options(args: &CommandLineArgs, options: &mut JsonMap) {
+    if let Some(cache) = &args.cache {
+        set_json_str_value(options, "cache", cache);
+    }
+    if args.embed {
+        set_json_bool_value(options, "embed", true);
+    }
+    if let Some(extend) = &args.extend {
+        set_json_str_value(options, "extend", extend);
+    } else if args.append {
+        set_json_str_value(options, "extend", "end");
+    } else if args.prepend {
+        set_json_str_value(options, "extend", "start");
+    }
+    if args.debug {
+        set_json_bool_value(options, "debug", true);
+    }
+}
+
+fn init_display_request_body(args: &CommandLineArgs, mut options: JsonMap) -> JsonMap {
     let mut req = JsonMap::new();
     let (panel, slot) = parse_location(args.location.as_deref());
+    if !args.presets.is_empty() {
+        set_json_str_arr_value(&mut req, "presets", &args.presets);
+    }
+    init_predefined_options(args, &mut options);
     if !options.is_empty() {
         set_json_obj_value(&mut req, "options", options);
     }

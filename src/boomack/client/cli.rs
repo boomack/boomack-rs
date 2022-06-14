@@ -36,7 +36,7 @@ fn has_local_host(url_str: &str) -> bool {
 
 #[derive(Debug, Parser)]
 #[clap(author, version, about)]
-#[clap(group(ArgGroup::new("input").args(&["text", "url", "file"])))]
+#[clap(group(ArgGroup::new("input").args(&["text-input", "url-input", "file-input"])))]
 pub struct CommandLineArgs {
 
     #[clap(long = "api",
@@ -44,21 +44,21 @@ pub struct CommandLineArgs {
            default_value_t=String::from(DEFAULT_API_URL))]
     pub api_url: String,
 
-    #[clap(short, long,
+    #[clap(short = 'l', long = "location",
            help = "Panel and slot: E. g. 'my-panel/slot-a'")]
     pub location: Option<String>,
 
-    #[clap(short = 's', long = "string",
+    #[clap(id = "text-input", short = 's', long = "string",
            help = "Text content")]
-    pub text: Option<String>,
+    pub text_input: Option<String>,
 
-    #[clap(short = 'u', long = "url",
+    #[clap(id = "url-input", short = 'u', long = "url",
            help = "URL content")]
-    pub url: Option<String>,
+    pub url_input: Option<String>,
 
-    #[clap(short = 'f', long = "file", value_name = "PATH",
+    #[clap(id = "file-input", short = 'f', long = "file", value_name = "PATH",
            help = "File content")]
-    pub file: Option<String>,
+    pub file_input: Option<String>,
 
     #[clap(long = "no-file-url",
            help = "Prevents passing a file:// URL in case a file is displayed and the server is localhost",
@@ -90,7 +90,7 @@ pub struct CommandLineArgs {
     #[clap(short = 'c', long ="cache", value_name = "MODE",
            help = "Specifies the intended caching on the server",
            possible_values = ["auto", "memory", "file"])]
-    pub caching: Option<String>,
+    pub cache: Option<String>,
 
     #[clap(short = 'e', long = "embed",
            help = "A switch to state the intention, \
@@ -107,6 +107,11 @@ pub struct CommandLineArgs {
            help = "Options as key=value pair(s) or as a YAML map",
            takes_value = true, multiple_values = true, multiple_occurrences = true)]
     pub options: Vec<String>,
+
+    #[clap(long = "debug",
+           help = "Display debug information instead of the actual media item",
+           takes_value = false)]
+    pub debug: bool,
 }
 
 pub fn parse_cli_args() -> CommandLineArgs {
@@ -133,9 +138,9 @@ fn file_url(file_path: &str) -> String {
 pub fn dispatch_display_command(args: &CommandLineArgs) -> i32 {
     // println!("RAW OPTIONS: {:?}", args.options);
 
-    let mut text_arg: Option<&str> = args.text.as_deref();
-    let mut url_arg: Option<&str> = args.url.as_deref();
-    let mut file_arg: Option<&str> = args.file.as_deref();
+    let mut text_arg: Option<&str> = args.text_input.as_deref();
+    let mut url_arg: Option<&str> = args.url_input.as_deref();
+    let mut file_arg: Option<&str> = args.file_input.as_deref();
 
     if text_arg.is_none() && url_arg.is_none() && file_arg.is_none() {
         if let Some(auto_content) = args.auto_content.as_deref() {
