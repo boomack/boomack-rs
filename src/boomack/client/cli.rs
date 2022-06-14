@@ -3,7 +3,7 @@ use std::path::{Path};
 use std::env::{current_dir};
 use std::net::{Ipv4Addr, Ipv6Addr};
 use http_types::url::{Url, Host};
-use clap::{Parser, ArgGroup};
+use clap::{Parser, Args, ArgGroup, Subcommand};
 use super::structs::*;
 use super::display::{display_text, display_url, display_file, display_stdin};
 
@@ -36,17 +36,171 @@ fn has_local_host(url_str: &str) -> bool {
 
 #[derive(Debug, Parser)]
 #[clap(author, version, about)]
+#[clap(propagate_version = true)]
 #[clap(group(ArgGroup::new("input").args(&["text-input", "url-input", "file-input"])))]
 pub struct CommandLineArgs {
 
     #[clap(long = "api",
+           // help_heading = "GLOBAL",
            help = "Base URL of the Boomack server",
            default_value_t=String::from(DEFAULT_API_URL))]
     pub api_url: String,
 
+    #[clap(subcommand)]
+    pub command: Option<Commands>,
+
+    // ---- A copy of all arguments from DisplaySubCommandArgs ----
+
+    #[clap(short = 'l', long = "location",
+           help_heading = "DISPLAY OPTIONS",
+           help = "Panel and slot: E. g. 'my-panel/slot-a'")]
+    location: Option<String>,
+
+    #[clap(help_heading = "DISPLAY ARGS",
+           help = "Auto content: URL, filename, or text")]
+    auto_content: Option<String>,
+
+    #[clap(id = "text-input", short = 's', long = "string",
+           help_heading = "DISPLAY OPTIONS",
+           help = "Text content")]
+    text_input: Option<String>,
+
+    #[clap(id = "url-input", short = 'u', long = "url",
+           help_heading = "DISPLAY OPTIONS",
+           help = "URL content")]
+    url_input: Option<String>,
+
+    #[clap(id = "file-input", short = 'f', long = "file", value_name = "PATH",
+           help_heading = "DISPLAY OPTIONS",
+           help = "File content")]
+    file_input: Option<String>,
+
+    #[clap(long = "no-file-url",
+        help_heading = "DISPLAY OPTIONS",
+        help = "Prevents passing a file:// URL in case a file is displayed and the server is localhost",
+        takes_value = false)]
+    no_file_url: bool,
+
+    #[clap(short = 't', long = "type", value_name = "MIME_TYPE",
+           help_heading = "DISPLAY OPTIONS",
+           help = "MIME type of the content")]
+    content_type: Option<String>,
+
+    #[clap(short = 'x', long = "extend", value_name = "POSITION",
+           help_heading = "DISPLAY OPTIONS",
+           help = "Position where to add to existing content in the target slot",
+           possible_values = ["start", "end"])]
+    extend: Option<String>,
+
+    #[clap(long = "prepend",
+           help_heading = "DISPLAY OPTIONS",
+           help = "Same as --extend start",
+           takes_value = false)]
+    prepend: bool,
+
+    #[clap(long = "append",
+           help_heading = "DISPLAY OPTIONS",
+           help = "Same as --extend end",
+           takes_value = false)]
+    append: bool,
+
+    #[clap(short = 'c', long ="cache", value_name = "MODE",
+           help_heading = "DISPLAY OPTIONS",
+           help = "Specifies the intended caching on the server",
+           possible_values = ["auto", "memory", "file"])]
+    cache: Option<String>,
+
+    #[clap(short = 'e', long = "embed",
+           help_heading = "DISPLAY OPTIONS",
+           help = "A switch to state the intention, \
+                   that the media content should be embedded \
+                   into the HTML and not referenced as a resource",
+           takes_value = false)]
+    embed : bool,
+
+    #[clap(short = 'p', long = "presets", value_name = "PRESET",
+           help_heading = "DISPLAY OPTIONS",
+           help = "One or more IDs of presets to apply")]
+    presets: Vec<String>,
+
+    #[clap(short = 'o', long = "options", value_name="OPTION",
+           help_heading = "DISPLAY OPTIONS",
+           help = "Options as key=value pair(s) or as a YAML map",
+           takes_value = true, multiple_values = true, multiple_occurrences = true)]
+    options: Vec<String>,
+
+    // #[clap(short = 'r', long = "raw",
+    //        help_heading = "DISPLAY OPTIONS",
+    //        help = "Send content directly as JSON request. Ignores all options but --string and --file.",
+    //        takes_value = false)]
+    // raw: bool,
+
+    #[clap(long = "debug",
+           help_heading = "DISPLAY OPTIONS",
+           help = "Display debug information instead of the actual media item",
+           takes_value = false)]
+    debug: bool,
+
+    // ---------------------------------------
+}
+
+pub struct DisplayCommand<'l> {
+    pub location: Option<&'l str>,
+    pub auto_content: Option<&'l str>,
+    pub text_input: Option<&'l str>,
+    pub url_input: Option<&'l str>,
+    pub file_input: Option<&'l str>,
+    pub no_file_url: bool,
+    pub content_type: Option<&'l str>,
+    pub extend: Option<&'l str>,
+    pub prepend: bool,
+    pub append: bool,
+    pub cache: Option<&'l str>,
+    pub embed : bool,
+    pub presets: Vec<&'l str>,
+    pub options: Vec<&'l str>,
+    // pub raw: bool,
+    pub debug: bool,
+}
+
+impl CommandLineArgs {
+    fn get_display_command(&self) -> DisplayCommand {
+        DisplayCommand {
+            location: self.location.as_deref(),
+            auto_content: self.auto_content.as_deref(),
+            text_input: self.text_input.as_deref(),
+            url_input: self.url_input.as_deref(),
+            file_input: self.file_input.as_deref(),
+            no_file_url: self.no_file_url,
+            content_type: self.content_type.as_deref(),
+            extend: self.extend.as_deref(),
+            prepend: self.prepend,
+            append: self.append,
+            cache: self.cache.as_deref(),
+            embed: self.embed,
+            presets: self.presets.iter().map(|x| x.as_ref()).collect(),
+            options: self.options.iter().map(|x| x.as_ref()).collect(),
+            debug: self.debug,
+        }
+    }
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Commands {
+    #[clap(about = "Display media content")]
+    Display(DisplaySubCommandArguments),
+}
+
+#[derive(Debug, Args)]
+#[clap(group(ArgGroup::new("input").args(&["text-input", "url-input", "file-input"])))]
+pub struct DisplaySubCommandArguments {
+
     #[clap(short = 'l', long = "location",
            help = "Panel and slot: E. g. 'my-panel/slot-a'")]
     pub location: Option<String>,
+
+    #[clap(help = "Auto content: URL, filename, or text")]
+    pub auto_content: Option<String>,
 
     #[clap(id = "text-input", short = 's', long = "string",
            help = "Text content")]
@@ -64,9 +218,6 @@ pub struct CommandLineArgs {
            help = "Prevents passing a file:// URL in case a file is displayed and the server is localhost",
            takes_value = false)]
     pub no_file_url: bool,
-
-    #[clap(help = "Auto content: URL, filename, or text")]
-    pub auto_content: Option<String>,
 
     #[clap(short = 't', long = "type", value_name = "MIME_TYPE",
            help = "MIME type of the content")]
@@ -119,6 +270,28 @@ pub struct CommandLineArgs {
     pub debug: bool,
 }
 
+impl DisplaySubCommandArguments {
+    fn get_display_command(&self) -> DisplayCommand {
+        DisplayCommand {
+            location: self.location.as_deref(),
+            auto_content: self.auto_content.as_deref(),
+            text_input: self.text_input.as_deref(),
+            url_input: self.url_input.as_deref(),
+            file_input: self.file_input.as_deref(),
+            no_file_url: self.no_file_url,
+            content_type: self.content_type.as_deref(),
+            extend: self.extend.as_deref(),
+            prepend: self.prepend,
+            append: self.append,
+            cache: self.cache.as_deref(),
+            embed: self.embed,
+            presets: self.presets.iter().map(|x| x.as_ref()).collect(),
+            options: self.options.iter().map(|x| x.as_ref()).collect(),
+            debug: self.debug,
+        }
+    }
+}
+
 pub fn parse_cli_args() -> CommandLineArgs {
     CommandLineArgs::parse()
 }
@@ -140,15 +313,25 @@ fn file_url(file_path: &str) -> String {
     result
 }
 
-pub fn dispatch_display_command(args: &CommandLineArgs) -> i32 {
+pub fn dispatch_command(args: &CommandLineArgs) -> i32 {
+    if let Some(command) = &args.command {
+        match command {
+            Commands::Display(cmd) => dispatch_display_command(args, &cmd.get_display_command()),
+        }
+    } else {
+        dispatch_display_command(args, &args.get_display_command())
+    }
+}
+
+pub fn dispatch_display_command(args: &CommandLineArgs, cmd: &DisplayCommand) -> i32 {
     // println!("RAW OPTIONS: {:?}", args.options);
 
-    let mut text_arg: Option<&str> = args.text_input.as_deref();
-    let mut url_arg: Option<&str> = args.url_input.as_deref();
-    let mut file_arg: Option<&str> = args.file_input.as_deref();
+    let mut text_arg: Option<&str> = cmd.text_input.as_deref();
+    let mut url_arg: Option<&str> = cmd.url_input.as_deref();
+    let mut file_arg: Option<&str> = cmd.file_input.as_deref();
 
     if text_arg.is_none() && url_arg.is_none() && file_arg.is_none() {
-        if let Some(auto_content) = args.auto_content.as_deref() {
+        if let Some(auto_content) = cmd.auto_content.as_deref() {
             // check in order of effort
             if is_http_url(auto_content) {
                 url_arg = Some(auto_content);
@@ -166,7 +349,7 @@ pub fn dispatch_display_command(args: &CommandLineArgs) -> i32 {
     let mut stdin_consumed = false;
     let options: JsonMap;
     {
-        let option_layers = args.options.clone().into_iter()
+        let option_layers = cmd.options.clone().into_iter()
             .map(|o| parse_structure(&o, true, &mut stdin_consumed, Some(parse_kvp_lines)));
         options = merge_layers(option_layers);
         // println!("OPTIONS: {:?}", options);
@@ -176,24 +359,24 @@ pub fn dispatch_display_command(args: &CommandLineArgs) -> i32 {
 
     if let Some(text_input) = text_arg {
         // println!("Text Request: {}", text_input);
-        response_body = display_text(&args, options, text_input);
+        response_body = display_text(args, cmd, options, text_input);
     } else if let Some(file_input) = file_arg {
-        response_body = if !args.no_file_url && has_local_host(&args.api_url) {
+        response_body = if !cmd.no_file_url && has_local_host(&args.api_url) {
             // println!("File Request as File URL: {}", file_input);
-            display_url(&args, options, &file_url(file_input))
+            display_url(args, cmd, options, &file_url(file_input))
         } else {
             // println!("File Request as Stream: {}", file_input);
-            display_file(&args, options, file_input)
+            display_file(args, cmd, options, file_input)
         }
     } else if let Some(url_input) = url_arg {
         // println!("URL Request: {}", url_input);
-        response_body = display_url(&args, options, url_input);
+        response_body = display_url(args, cmd, options, url_input);
     } else {
         // println!("Try reading from STDIN...");
         if stdin_consumed {
             panic!("Can not read display content from STDIN, because STDIN was already consumed for an option");
         }
-        response_body = display_stdin(&args, options);
+        response_body = display_stdin(args, cmd, options);
     }
 
     let response_string = response_body.unwrap_or(String::from("No Response Body"));

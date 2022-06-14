@@ -3,36 +3,36 @@ use std::io::{Read, stdin};
 use std::fs::File;
 use http_types::mime::Mime;
 use http_types::headers::{HeaderValues, ToHeaderValues};
-use super::cli::CommandLineArgs;
+use super::cli::{CommandLineArgs, DisplayCommand};
 use super::structs::*;
 use super::api::*;
 
-fn init_predefined_options(args: &CommandLineArgs, options: &mut JsonMap) {
-    if let Some(cache) = &args.cache {
+fn init_predefined_options(cmd: &DisplayCommand, options: &mut JsonMap) {
+    if let Some(cache) = &cmd.cache {
         set_json_str_value(options, "cache", cache);
     }
-    if args.embed {
+    if cmd.embed {
         set_json_bool_value(options, "embed", true);
     }
-    if let Some(extend) = &args.extend {
+    if let Some(extend) = &cmd.extend {
         set_json_str_value(options, "extend", extend);
-    } else if args.append {
+    } else if cmd.append {
         set_json_str_value(options, "extend", "end");
-    } else if args.prepend {
+    } else if cmd.prepend {
         set_json_str_value(options, "extend", "start");
     }
-    if args.debug {
+    if cmd.debug {
         set_json_bool_value(options, "debug", true);
     }
 }
 
-fn init_display_request_body(args: &CommandLineArgs, mut options: JsonMap) -> JsonMap {
+fn init_display_request_body(cmd: &DisplayCommand, mut options: JsonMap) -> JsonMap {
     let mut req = JsonMap::new();
-    let (panel, slot) = parse_location(args.location.as_deref());
-    if !args.presets.is_empty() {
-        set_json_str_arr_value(&mut req, "presets", &args.presets);
+    let (panel, slot) = parse_location(cmd.location.as_deref());
+    if !cmd.presets.is_empty() {
+        set_json_str_arr_value(&mut req, "presets", &cmd.presets);
     }
-    init_predefined_options(args, &mut options);
+    init_predefined_options(cmd, &mut options);
     if !options.is_empty() {
         set_json_obj_value(&mut req, "options", options);
     }
@@ -42,14 +42,14 @@ fn init_display_request_body(args: &CommandLineArgs, mut options: JsonMap) -> Js
     if let Some(slot_id) = slot {
         set_json_str_value(&mut req, "slot", slot_id);
     }
-    if let Some(content_type) = args.content_type.as_deref() {
+    if let Some(content_type) = cmd.content_type.as_deref() {
         set_json_str_value(&mut req, "type", content_type);
     }
     req
 }
 
 fn display_json_request(args: &CommandLineArgs, body: JsonMap) -> Option<String> {
-    let request_url = build_request_url(&args, "display");
+    let request_url = build_request_url(args, "display");
     let agent = init_agent();
     match agent.post(&request_url).send_json(body)
     {
@@ -61,20 +61,28 @@ fn display_json_request(args: &CommandLineArgs, body: JsonMap) -> Option<String>
     }
 }
 
-pub fn display_text(args: &CommandLineArgs, options: JsonMap, text: &str) -> Option<String> {
-    let mut body = init_display_request_body(&args, options);
+pub fn display_text(
+    args: &CommandLineArgs, cmd: &DisplayCommand,
+    options: JsonMap, text: &str)
+    -> Option<String>
+{
+    let mut body = init_display_request_body(cmd, options);
     set_json_str_value(&mut body, "text", text);
     display_json_request(args, body)
 }
 
-pub fn display_url(args: &CommandLineArgs, options: JsonMap, url: &str) -> Option<String> {
-    let mut body = init_display_request_body(&args, options);
+pub fn display_url(
+    args: &CommandLineArgs, cmd: &DisplayCommand,
+    options: JsonMap, url: &str)
+    -> Option<String>
+{
+    let mut body = init_display_request_body(cmd, options);
     set_json_str_value(&mut body, "src", url);
     display_json_request(args, body)
 }
 
-fn build_stream_display_request_route(args: &CommandLineArgs) -> String {
-    let (panel, slot) = parse_location(args.location.as_deref());
+fn build_stream_display_request_route(cmd: &DisplayCommand) -> String {
+    let (panel, slot) = parse_location(cmd.location.as_deref());
     let mut route = String::from("panels/");
     route.push_str(panel.unwrap_or("default"));
     if let Some(slot_id) = slot {
@@ -94,9 +102,13 @@ fn derive_content_type(filename: &str) -> Option<String> {
     guessed_type
 }
 
-fn display_stream<T: Read + Sized>(args: &CommandLineArgs, options: JsonMap, stream: T, content_type: Option<&str>) -> Option<String> {
-    let route = build_stream_display_request_route(&args);
-    let request_url = build_request_url(&args, &route);
+fn display_stream<T: Read + Sized>(
+    args: &CommandLineArgs, cmd: &DisplayCommand,
+    options: JsonMap, stream: T, content_type: Option<&str>)
+    -> Option<String>
+{
+    let route = build_stream_display_request_route(cmd);
+    let request_url = build_request_url(args, &route);
     let agent = init_agent();
     let mut req = agent.post(&request_url);
     req = req.set("Content-Type", content_type.unwrap_or("application/octet-stream"));
@@ -114,15 +126,23 @@ fn display_stream<T: Read + Sized>(args: &CommandLineArgs, options: JsonMap, str
     }
 }
 
-pub fn display_file(args: &CommandLineArgs, options: JsonMap, filename: &str) -> Option<String> {
-    let given_content_type = args.content_type.as_deref();
+pub fn display_file(
+    args: &CommandLineArgs, cmd: &DisplayCommand,
+    options: JsonMap, filename: &str)
+    -> Option<String>
+{
+    let given_content_type = cmd.content_type.as_deref();
     let derived_content_type = derive_content_type(filename);
     let content_type = given_content_type.or(derived_content_type.as_deref());
     let file_in = File::open(Path::new(filename)).expect("Input file not found");
-    display_stream(args, options, file_in, content_type)
+    display_stream(args, cmd, options, file_in, content_type)
 }
 
-pub fn display_stdin(args: &CommandLineArgs, options: JsonMap) -> Option<String> {
+pub fn display_stdin(
+    args: &CommandLineArgs, cmd: &DisplayCommand,
+    options: JsonMap)
+    -> Option<String>
+{
     let std_in = stdin();
-    display_stream(args, options, std_in, args.content_type.as_deref())
+    display_stream(args, cmd, options, std_in, cmd.content_type.as_deref())
 }
