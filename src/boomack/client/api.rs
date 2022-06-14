@@ -1,7 +1,5 @@
 use std::time::Duration;
 use ureq::{Agent, AgentBuilder};
-// use std::sync::Arc;
-// use native_tls::TlsConnector;
 use super::cli::CommandLineArgs;
 
 pub fn build_request_url(args: &CommandLineArgs, route: &str) -> String {
@@ -13,10 +11,8 @@ pub fn build_request_url(args: &CommandLineArgs, route: &str) -> String {
 }
 
 pub fn init_agent() -> Agent {
-    // let tls_connector = Arc::new(TlsConnector::new().unwrap());
     AgentBuilder::new()
         .timeout(Duration::from_secs(5))
-        // .tls_connector(tls_connector.clone())
         .build()
 }
 
