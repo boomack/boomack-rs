@@ -14,10 +14,13 @@ opt-level = "s"
 lto = true
 
 [dependencies]
+const_format = "0.2"
 regex = "1"
+directories = "4"
 clap = { version = "3", features = ["derive", "unicode", "wrap_help"] }
 http-types = { version = "2" }
-ureq = { version = "2", features = ["json", "charset", "native-certs" ] }
+ureq = { version = "2", features = ["json", "charset", "native-certs"] }
 base64 = "*"
-serde_json = "*"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 yaml-rust = "0.4"

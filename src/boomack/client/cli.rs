@@ -1,13 +1,12 @@
-use std::string::{String};
 use std::path::{Path};
 use std::env::{current_dir};
 use std::net::{Ipv4Addr, Ipv6Addr};
 use http_types::url::{Url, Host};
 use clap::{Parser, Args, ArgGroup, Subcommand};
+use serde::{Serialize};
 use super::structs::*;
+use super::config::{Config};
 use super::display::{display_text, display_url, display_file, display_stdin};
-
-const DEFAULT_API_URL: &str = "http://127.0.0.1:3000";
 
 fn as_url(url_str: &str) -> Option<Url> {
     match Url::parse(url_str) {
@@ -34,7 +33,7 @@ fn has_local_host(url_str: &str) -> bool {
     as_url(url_str).map_or(false, |url| host_is_local(&url))
 }
 
-#[derive(Debug, Parser)]
+#[derive(Debug, Parser, Serialize)]
 #[clap(author, version, about)]
 #[clap(propagate_version = true)]
 #[clap(group(ArgGroup::new("input").args(&["text-input", "url-input", "file-input"])))]
@@ -42,9 +41,22 @@ pub struct CommandLineArgs {
 
     #[clap(long = "api",
            // help_heading = "GLOBAL",
-           help = "Base URL of the Boomack server",
-           default_value_t=String::from(DEFAULT_API_URL))]
-    pub api_url: String,
+           help = "Base URL of the Boomack server. Defaults to http://localhost:3000")]
+    pub api_url: Option<String>,
+
+    #[clap(long = "config",
+           help = "One or more paths to configuration files",
+           takes_value = true, multiple_values = true, multiple_occurrences = true)]
+    pub config_files: Vec<String>,
+
+    #[clap(long = "token",
+           help = "An authentication token for API access")]
+    pub token: Option<String>,
+
+    #[clap(long = "dry",
+           help = "Do not send, but print the request",
+           takes_value = false)]
+    pub dry: bool,
 
     #[clap(subcommand)]
     pub command: Option<Commands>,
@@ -164,6 +176,22 @@ pub struct DisplayCommand<'l> {
 }
 
 impl CommandLineArgs {
+    pub fn build_config(&self) -> Config {
+        let mut cfg = Config::new();
+        cfg.server.url = self.api_url.as_deref().map(String::from);
+        cfg.client.token = self.token.as_deref().map(String::from);
+        cfg.dry = Some(self.dry);
+        println!("ENV: {:?}", Config::from_env());
+        cfg.fill_gaps_with(&Config::from_env());
+        if !cfg.is_complete() {
+            cfg.load_unknown_config_files(&self.config_files);
+        }
+        if !cfg.is_complete() {
+            cfg.load_known_config_files();
+        }
+        cfg
+    }
+
     fn get_display_command(&self) -> DisplayCommand {
         DisplayCommand {
             location: self.location.as_deref(),
@@ -185,13 +213,13 @@ impl CommandLineArgs {
     }
 }
 
-#[derive(Debug, Subcommand)]
+#[derive(Debug, Subcommand, Serialize)]
 pub enum Commands {
     #[clap(about = "Display media content")]
     Display(DisplaySubCommandArguments),
 }
 
-#[derive(Debug, Args)]
+#[derive(Debug, Args, Serialize)]
 #[clap(group(ArgGroup::new("input").args(&["text-input", "url-input", "file-input"])))]
 pub struct DisplaySubCommandArguments {
 
@@ -313,18 +341,18 @@ fn file_url(file_path: &str) -> String {
     result
 }
 
-pub fn dispatch_command(args: &CommandLineArgs) -> i32 {
+pub fn dispatch_command(args: &CommandLineArgs, cfg: &Config) -> i32 {
     if let Some(command) = &args.command {
         match command {
-            Commands::Display(cmd) => dispatch_display_command(args, &cmd.get_display_command()),
+            Commands::Display(cmd) => dispatch_display_command(cfg, &cmd.get_display_command()),
         }
     } else {
-        dispatch_display_command(args, &args.get_display_command())
+        dispatch_display_command(cfg, &args.get_display_command())
     }
 }
 
-pub fn dispatch_display_command(args: &CommandLineArgs, cmd: &DisplayCommand) -> i32 {
-    // println!("RAW OPTIONS: {:?}", args.options);
+pub fn dispatch_display_command(cfg: &Config, cmd: &DisplayCommand) -> i32 {
+    // println!("RAW OPTIONS: {:?}", cfg);
 
     let mut text_arg: Option<&str> = cmd.text_input.as_deref();
     let mut url_arg: Option<&str> = cmd.url_input.as_deref();
@@ -352,31 +380,35 @@ pub fn dispatch_display_command(args: &CommandLineArgs, cmd: &DisplayCommand) ->
         let option_layers = cmd.options.clone().into_iter()
             .map(|o| parse_structure(&o, true, &mut stdin_consumed, Some(parse_kvp_lines)));
         options = merge_layers(option_layers);
-        // println!("OPTIONS: {:?}", options);
+    }
+
+    if cfg.is_dry_run() {
+        println!("Options: {}", pprint_json(&options));
+        return 0;
     }
 
     let response_body: Option<String>;
 
     if let Some(text_input) = text_arg {
         // println!("Text Request: {}", text_input);
-        response_body = display_text(args, cmd, options, text_input);
+        response_body = display_text(cfg, cmd, options, text_input);
     } else if let Some(file_input) = file_arg {
-        response_body = if !cmd.no_file_url && has_local_host(&args.api_url) {
+        response_body = if !cmd.no_file_url && has_local_host(&cfg.server.get_api_url()) {
             // println!("File Request as File URL: {}", file_input);
-            display_url(args, cmd, options, &file_url(file_input))
+            display_url(cfg, cmd, options, &file_url(file_input))
         } else {
             // println!("File Request as Stream: {}", file_input);
-            display_file(args, cmd, options, file_input)
+            display_file(cfg, cmd, options, file_input)
         }
     } else if let Some(url_input) = url_arg {
         // println!("URL Request: {}", url_input);
-        response_body = display_url(args, cmd, options, url_input);
+        response_body = display_url(cfg, cmd, options, url_input);
     } else {
         // println!("Try reading from STDIN...");
         if stdin_consumed {
             panic!("Can not read display content from STDIN, because STDIN was already consumed for an option");
         }
-        response_body = display_stdin(args, cmd, options);
+        response_body = display_stdin(cfg, cmd, options);
     }
 
     let response_string = response_body.unwrap_or(String::from("No Response Body"));

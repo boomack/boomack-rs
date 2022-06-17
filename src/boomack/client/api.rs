@@ -1,9 +1,9 @@
 use std::time::Duration;
 use ureq::{Agent, AgentBuilder};
-use super::cli::CommandLineArgs;
+use super::config::Config;
 
-pub fn build_request_url(args: &CommandLineArgs, route: &str) -> String {
-    let mut url = args.api_url.clone();
+pub fn build_request_url(cfg: &Config, route: &str) -> String {
+    let mut url = cfg.server.get_api_url();
     if !url.ends_with('/') { url.push('/'); }
     url.push_str("v1/");
     url.push_str(if route.starts_with('/') { &route[1..] } else { route });

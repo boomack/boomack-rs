@@ -1,4 +1,5 @@
-pub mod cli;
-pub mod display;
-pub mod api;
 pub mod structs;
+pub mod config;
+pub mod api;
+pub mod display;
+pub mod cli;

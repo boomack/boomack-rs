@@ -3,7 +3,8 @@ use std::io::{Read, stdin};
 use std::fs::File;
 use http_types::mime::Mime;
 use http_types::headers::{HeaderValues, ToHeaderValues};
-use super::cli::{CommandLineArgs, DisplayCommand};
+use super::cli::{DisplayCommand};
+use super::config::Config;
 use super::structs::*;
 use super::api::*;
 
@@ -48,8 +49,8 @@ fn init_display_request_body(cmd: &DisplayCommand, mut options: JsonMap) -> Json
     req
 }
 
-fn display_json_request(args: &CommandLineArgs, body: JsonMap) -> Option<String> {
-    let request_url = build_request_url(args, "display");
+fn display_json_request(cfg: &Config, body: JsonMap) -> Option<String> {
+    let request_url = build_request_url(cfg, "display");
     let agent = init_agent();
     match agent.post(&request_url).send_json(body)
     {
@@ -62,23 +63,23 @@ fn display_json_request(args: &CommandLineArgs, body: JsonMap) -> Option<String>
 }
 
 pub fn display_text(
-    args: &CommandLineArgs, cmd: &DisplayCommand,
+    cfg: &Config, cmd: &DisplayCommand,
     options: JsonMap, text: &str)
     -> Option<String>
 {
     let mut body = init_display_request_body(cmd, options);
     set_json_str_value(&mut body, "text", text);
-    display_json_request(args, body)
+    display_json_request(cfg, body)
 }
 
 pub fn display_url(
-    args: &CommandLineArgs, cmd: &DisplayCommand,
+    cfg: &Config, cmd: &DisplayCommand,
     options: JsonMap, url: &str)
     -> Option<String>
 {
     let mut body = init_display_request_body(cmd, options);
     set_json_str_value(&mut body, "src", url);
-    display_json_request(args, body)
+    display_json_request(cfg, body)
 }
 
 fn build_stream_display_request_route(cmd: &DisplayCommand) -> String {
@@ -103,12 +104,12 @@ fn derive_content_type(filename: &str) -> Option<String> {
 }
 
 fn display_stream<T: Read + Sized>(
-    args: &CommandLineArgs, cmd: &DisplayCommand,
+    cfg: &Config, cmd: &DisplayCommand,
     options: JsonMap, stream: T, content_type: Option<&str>)
     -> Option<String>
 {
     let route = build_stream_display_request_route(cmd);
-    let request_url = build_request_url(args, &route);
+    let request_url = build_request_url(cfg, &route);
     let agent = init_agent();
     let mut req = agent.post(&request_url);
     req = req.set("Content-Type", content_type.unwrap_or("application/octet-stream"));
@@ -127,7 +128,7 @@ fn display_stream<T: Read + Sized>(
 }
 
 pub fn display_file(
-    args: &CommandLineArgs, cmd: &DisplayCommand,
+    cfg: &Config, cmd: &DisplayCommand,
     options: JsonMap, filename: &str)
     -> Option<String>
 {
@@ -135,14 +136,14 @@ pub fn display_file(
     let derived_content_type = derive_content_type(filename);
     let content_type = given_content_type.or(derived_content_type.as_deref());
     let file_in = File::open(Path::new(filename)).expect("Input file not found");
-    display_stream(args, cmd, options, file_in, content_type)
+    display_stream(cfg, cmd, options, file_in, content_type)
 }
 
 pub fn display_stdin(
-    args: &CommandLineArgs, cmd: &DisplayCommand,
+    cfg: &Config, cmd: &DisplayCommand,
     options: JsonMap)
     -> Option<String>
 {
     let std_in = stdin();
-    display_stream(args, cmd, options, std_in, cmd.content_type.as_deref())
+    display_stream(cfg, cmd, options, std_in, cmd.content_type.as_deref())
 }
