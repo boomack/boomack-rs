@@ -49,14 +49,14 @@ fn lookup_yaml_str(data: &Yaml, key: &str) -> Option<String> {
         } else { None }
     })
 }
-fn lookup_yaml_bool(data: &Yaml, key: &str) -> Option<bool> {
-    lookup_yaml(data, key).and_then(|v| {
-        if let Yaml::Boolean(x) = v
-        {
-            Some(*x)
-        } else { None }
-    })
-}
+// fn lookup_yaml_bool(data: &Yaml, key: &str) -> Option<bool> {
+//     lookup_yaml(data, key).and_then(|v| {
+//         if let Yaml::Boolean(x) = v
+//         {
+//             Some(*x)
+//         } else { None }
+//     })
+// }
 fn lookup_yaml_u16(data: &Yaml, key: &str) -> Option<u16> {
     lookup_yaml(data, key).and_then(|v| {
         if let Yaml::Integer(n) = v
@@ -114,6 +114,7 @@ pub struct Config {
     pub server: ServerConfig,
     pub client: ClientConfig,
     pub dry: Option<bool>,
+    pub curl: Option<bool>,
 }
 
 impl ServerConfig {
@@ -221,6 +222,7 @@ impl Config {
             server: ServerConfig::new(),
             client: ClientConfig::new(),
             dry: None,
+            curl: None,
         }
     }
     pub fn from_env() -> Config {
@@ -228,6 +230,7 @@ impl Config {
             server: ServerConfig::from_env(),
             client: ClientConfig::from_env(),
             dry: None,
+            curl: None,
         }
     }
     pub fn from_yaml(data: &Yaml) -> Config {
@@ -248,10 +251,12 @@ impl Config {
             server: server.unwrap_or_else(ServerConfig::new),
             client: client.unwrap_or_else(ClientConfig::new),
             dry: None,
+            curl: None,
         }
     }
 
-    pub fn is_dry_run(&self) -> bool { self.dry.unwrap_or(false) }
+    pub fn is_dry_run(&self) -> bool { self.dry.unwrap_or(false) || self.use_curl_syntax() }
+    pub fn use_curl_syntax(&self) -> bool { self.curl.unwrap_or(false) }
 
     pub fn is_complete(&self) -> bool {
         return self.server.is_complete()
@@ -260,6 +265,8 @@ impl Config {
     pub fn fill_gaps_with(&mut self, other: &Config) {
         self.server.fill_gaps_with(&other.server);
         self.client.fill_gaps_with(&other.client);
+        fill_gap(&mut self.dry, &other.dry);
+        fill_gap(&mut self.curl, &other.curl);
     }
 
     fn load_config_file(&mut self, path: &Path) -> bool {

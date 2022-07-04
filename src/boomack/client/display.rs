@@ -51,7 +51,7 @@ fn init_display_request_body(cmd: &DisplayCommand, mut options: JsonMap) -> Json
 
 fn display_json_request(cfg: &Config, body: JsonMap) -> Option<String> {
     let request_url = build_request_url(cfg, "display");
-    let agent = init_agent();
+    let agent = init_agent(cfg);
     match agent.post(&request_url).send_json(body)
     {
         Ok(res) => res.into_string().ok(),
@@ -110,7 +110,7 @@ fn display_stream<T: Read + Sized>(
 {
     let route = build_stream_display_request_route(cmd);
     let request_url = build_request_url(cfg, &route);
-    let agent = init_agent();
+    let agent = init_agent(cfg);
     let mut req = agent.post(&request_url);
     req = req.set("Content-Type", content_type.unwrap_or("application/octet-stream"));
     if !options.is_empty() {

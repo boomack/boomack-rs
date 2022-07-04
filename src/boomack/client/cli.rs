@@ -54,9 +54,14 @@ pub struct CommandLineArgs {
     pub token: Option<String>,
 
     #[clap(long = "dry",
-           help = "Do not send, but print the request",
+           help = "Do not send, but print the HTTP request as plain text",
            takes_value = false)]
     pub dry: bool,
+
+    #[clap(long = "curl",
+           help = "Do not send, but print the request in cURL syntax",
+           takes_value = false)]
+    pub curl: bool,
 
     #[clap(subcommand)]
     pub command: Option<Commands>,
@@ -181,6 +186,7 @@ impl CommandLineArgs {
         cfg.server.url = self.api_url.as_deref().map(String::from);
         cfg.client.token = self.token.as_deref().map(String::from);
         cfg.dry = Some(self.dry);
+        cfg.curl = Some(self.curl);
         println!("ENV: {:?}", Config::from_env());
         cfg.fill_gaps_with(&Config::from_env());
         if !cfg.is_complete() {
