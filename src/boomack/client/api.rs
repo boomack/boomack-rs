@@ -10,9 +10,9 @@ pub fn build_request_url(cfg: &Config, route: &str) -> String {
     url
 }
 
-pub fn init_agent() -> Agent {
+pub fn init_agent(cfg: &Config) -> Agent {
     AgentBuilder::new()
-        .timeout(Duration::from_secs(5))
+        .timeout(Duration::from_secs_f32(cfg.client.get_timeout()))
         .build()
 }
 

@@ -11,7 +11,7 @@ use yaml_rust::{YamlLoader, Yaml};
 const DEFAULT_HOST: &str = "localhost";
 const DEFAULT_PORT: u16 = 3000;
 const DEFAULT_FORMAT: &str = "text/plain";
-const DEFAULT_TIMEOUT: u32 = 10 * 1000;
+const DEFAULT_TIMEOUT: f32 = 10.0;
 const DEFAULT_RETRY: u32 = 0;
 
 const ENV_PREFIX: &str = "BOOMACK_";
@@ -79,6 +79,20 @@ fn lookup_yaml_u32(data: &Yaml, key: &str) -> Option<u32> {
         None
     })
 }
+fn lookup_yaml_f32(data: &Yaml, key: &str) -> Option<f32> {
+    lookup_yaml(data, key).and_then(|v| {
+        if let Yaml::Real(s) = v
+        {
+            let n = f64::from_str(s);
+            if let Ok(n) = n {
+                if n >= f32::MIN as f64 && n <= f32::MAX as f64 {
+                    return Some(n as f32)
+                }
+            }
+        }
+        None
+    })
+}
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
 pub struct ServerConfig {
@@ -90,7 +104,7 @@ pub struct ServerConfig {
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
 pub struct ClientConfig {
     pub format: Option<String>,
-    pub timeout: Option<u32>,
+    pub timeout: Option<f32>,
     pub retry: Option<u32>,
     pub token: Option<String>,
 }
@@ -163,7 +177,7 @@ impl ClientConfig {
         ClientConfig {
             format: std::env::var(concatcp!(ClientConfig::ENV_PREFIX, "FORMAT")).ok(),
             timeout: std::env::var(concatcp!(ClientConfig::ENV_PREFIX, "TIMEOUT")).ok()
-                .and_then(|v| u32::from_str(&v).ok()),
+                .and_then(|v| f32::from_str(&v).ok()),
             retry: std::env::var(concatcp!(ClientConfig::ENV_PREFIX, "RETRY")).ok()
                 .and_then(|v| u32::from_str(&v).ok()),
             token: std::env::var(concatcp!(ClientConfig::ENV_PREFIX, "TOKEN")).ok(),
@@ -172,7 +186,7 @@ impl ClientConfig {
     fn from_yaml(data: &Yaml) -> ClientConfig {
         ClientConfig {
             format: lookup_yaml_str(data, "format"),
-            timeout: lookup_yaml_u32(data, "timeout"),
+            timeout: lookup_yaml_f32(data, "timeout"),
             retry: lookup_yaml_u32(data, "retry"),
             token: lookup_yaml_str(data, "token"),
         }
@@ -196,9 +210,9 @@ impl ClientConfig {
     //     fill_gap(&mut self.token, &lookup_yaml_str(data, "token"));
     // }
 
-    fn get_format(&self) -> String { with_def(&self.format, DEFAULT_FORMAT) }
-    fn get_timeout(&self) -> u32 { self.timeout.unwrap_or(DEFAULT_TIMEOUT) }
-    fn get_retry(&self) -> u32 { self.retry.unwrap_or(DEFAULT_RETRY) }
+    pub fn get_format(&self) -> String { with_def(&self.format, DEFAULT_FORMAT) }
+    pub fn get_timeout(&self) -> f32 { self.timeout.unwrap_or(DEFAULT_TIMEOUT) }
+    pub fn get_retry(&self) -> u32 { self.retry.unwrap_or(DEFAULT_RETRY) }
 }
 
 impl Config {
