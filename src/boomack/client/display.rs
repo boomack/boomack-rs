@@ -49,7 +49,7 @@ fn init_display_request_body(cmd: &DisplayCommand, mut options: JsonMap) -> Json
 }
 
 fn display_json_request(cfg: &Config, body: JsonMap) {
-    let mut req = ClientRequest::post(String::from("displayX"));
+    let mut req = ClientRequest::post(String::from("display"));
     req.set_json_body(body);
     run_request(cfg, req)
 }
