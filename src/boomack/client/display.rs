@@ -1,6 +1,5 @@
+use std::path::PathBuf;
 use std::path::Path;
-use std::io::{Read, stdin};
-use std::fs::File;
 use http_types::mime::Mime;
 use http_types::headers::{HeaderValues, ToHeaderValues};
 use super::cli::{DisplayCommand};
@@ -49,23 +48,15 @@ fn init_display_request_body(cmd: &DisplayCommand, mut options: JsonMap) -> Json
     req
 }
 
-fn display_json_request(cfg: &Config, body: JsonMap) -> Option<String> {
-    let request_url = build_request_url(cfg, "display");
-    let agent = init_agent(cfg);
-    match agent.post(&request_url).send_json(body)
-    {
-        Ok(res) => res.into_string().ok(),
-        Err(error) => {
-            println!("Error: {}", error);
-            None
-        }
-    }
+fn display_json_request(cfg: &Config, body: JsonMap) {
+    let mut req = ClientRequest::post(String::from("displayX"));
+    req.set_json_body(body);
+    run_request(cfg, req)
 }
 
 pub fn display_text(
     cfg: &Config, cmd: &DisplayCommand,
     options: JsonMap, text: &str)
-    -> Option<String>
 {
     let mut body = init_display_request_body(cmd, options);
     set_json_str_value(&mut body, "text", text);
@@ -75,7 +66,6 @@ pub fn display_text(
 pub fn display_url(
     cfg: &Config, cmd: &DisplayCommand,
     options: JsonMap, url: &str)
-    -> Option<String>
 {
     let mut body = init_display_request_body(cmd, options);
     set_json_str_value(&mut body, "src", url);
@@ -103,47 +93,39 @@ fn derive_content_type(filename: &str) -> Option<String> {
     guessed_type
 }
 
-fn display_stream<T: Read + Sized>(
-    cfg: &Config, cmd: &DisplayCommand,
-    options: JsonMap, stream: T, content_type: Option<&str>)
-    -> Option<String>
+fn build_stream_display_request(
+    cmd: &DisplayCommand,
+    options: JsonMap, content_type: Option<&str>)
+    -> ClientRequest
 {
     let route = build_stream_display_request_route(cmd);
-    let request_url = build_request_url(cfg, &route);
-    let agent = init_agent(cfg);
-    let mut req = agent.post(&request_url);
-    req = req.set("Content-Type", content_type.unwrap_or("application/octet-stream"));
+    let mut req = ClientRequest::post(route);
+    req.set_header("Content-Type", content_type.unwrap_or("application/octet-stream"));
     if !options.is_empty() {
         let json_options = serde_json::to_string(&options).unwrap();
         let b64_options = base64::encode(json_options);
-        req = req.set("X-Boomack-Options", &b64_options);
+        req.set_header("X-Boomack-Options", b64_options);
     }
-    match req.send(stream) {
-        Ok(res) => res.into_string().ok(),
-        Err(error) => {
-            println!("Error: {}", error);
-            None
-        }
-    }
+    req
 }
 
 pub fn display_file(
     cfg: &Config, cmd: &DisplayCommand,
     options: JsonMap, filename: &str)
-    -> Option<String>
 {
     let given_content_type = cmd.content_type.as_deref();
     let derived_content_type = derive_content_type(filename);
     let content_type = given_content_type.or(derived_content_type.as_deref());
-    let file_in = File::open(Path::new(filename)).expect("Input file not found");
-    display_stream(cfg, cmd, options, file_in, content_type)
+    let mut req = build_stream_display_request(cmd, options, content_type);
+    req.set_file_body(PathBuf::from(filename));
+    run_request(cfg, req);
 }
 
 pub fn display_stdin(
     cfg: &Config, cmd: &DisplayCommand,
     options: JsonMap)
-    -> Option<String>
 {
-    let std_in = stdin();
-    display_stream(cfg, cmd, options, std_in, cmd.content_type.as_deref())
+    let mut req = build_stream_display_request(cmd, options, cmd.content_type.as_deref());
+    req.set_stdin_body();
+    run_request(cfg, req);
 }

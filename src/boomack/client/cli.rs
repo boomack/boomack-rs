@@ -393,33 +393,26 @@ pub fn dispatch_display_command(cfg: &Config, cmd: &DisplayCommand) -> i32 {
     //     return 0;
     // }
 
-    let response_body: Option<String>;
-
     if let Some(text_input) = text_arg {
         // println!("Text Request: {}", text_input);
-        response_body = display_text(cfg, cmd, options, text_input);
+        display_text(cfg, cmd, options, text_input);
     } else if let Some(file_input) = file_arg {
-        response_body = if !cmd.no_file_url && has_local_host(&cfg.server.get_api_url()) {
+        if !cmd.no_file_url && has_local_host(&cfg.server.get_api_url()) {
             // println!("File Request as File URL: {}", file_input);
-            display_url(cfg, cmd, options, &file_url(file_input))
+            display_url(cfg, cmd, options, &file_url(file_input));
         } else {
             // println!("File Request as Stream: {}", file_input);
-            display_file(cfg, cmd, options, file_input)
+            display_file(cfg, cmd, options, file_input);
         }
     } else if let Some(url_input) = url_arg {
         // println!("URL Request: {}", url_input);
-        response_body = display_url(cfg, cmd, options, url_input);
+        display_url(cfg, cmd, options, url_input);
     } else {
         // println!("Try reading from STDIN...");
         if stdin_consumed {
             panic!("Can not read display content from STDIN, because STDIN was already consumed for an option");
         }
-        response_body = display_stdin(cfg, cmd, options);
-    }
-
-    let response_string = response_body.unwrap_or(String::from("No Response Body"));
-    if !response_string.is_empty() {
-        println!("Response: {}", response_string);
+        display_stdin(cfg, cmd, options);
     }
 
     return 0;
