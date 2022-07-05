@@ -187,7 +187,7 @@ impl CommandLineArgs {
         cfg.client.token = self.token.as_deref().map(String::from);
         cfg.dry = Some(self.dry);
         cfg.curl = Some(self.curl);
-        println!("ENV: {:?}", Config::from_env());
+        // println!("ENV: {:?}", Config::from_env());
         cfg.fill_gaps_with(&Config::from_env());
         if !cfg.is_complete() {
             cfg.load_unknown_config_files(&self.config_files);
@@ -388,10 +388,10 @@ pub fn dispatch_display_command(cfg: &Config, cmd: &DisplayCommand) -> i32 {
         options = merge_layers(option_layers);
     }
 
-    if cfg.is_dry_run() {
-        println!("Options: {}", pprint_json(&options));
-        return 0;
-    }
+    // if cfg.is_dry_run() {
+    //     println!("Options: {}", pprint_json(&options));
+    //     return 0;
+    // }
 
     let response_body: Option<String>;
 

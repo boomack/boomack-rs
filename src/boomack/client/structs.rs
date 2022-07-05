@@ -221,8 +221,8 @@ pub fn merge_layers<T>(layers: T) -> JsonMap
     result
 }
 
-pub fn pprint_json<T>(x: &T) -> String
-    where T: serde::Serialize
-{
-    serde_json::to_string_pretty(x).unwrap()
-}
+// pub fn pprint_json<T>(x: &T) -> String
+//     where T: serde::Serialize
+// {
+//     serde_json::to_string_pretty(x).unwrap()
+// }

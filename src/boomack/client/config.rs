@@ -278,7 +278,7 @@ impl Config {
                         for doc in yaml {
                             self.fill_gaps_with(&Config::from_yaml(&doc));
                         }
-                        println!("Loaded config file from: {:?}", path);
+                        // println!("Loaded config file from: {:?}", path);
                         return true
                     },
                     Err(err) => {
@@ -300,7 +300,7 @@ impl Config {
         for ext in extensions {
             let path2 = path.with_extension(ext);
             if path2.is_file() {
-                println!("Trying to load config file from: {:?}", path2);
+                // println!("Trying to load config file from: {:?}", path2);
                 self.load_config_file(&path2);
                 break
             }
