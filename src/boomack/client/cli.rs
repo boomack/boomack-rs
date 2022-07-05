@@ -63,6 +63,11 @@ pub struct CommandLineArgs {
            takes_value = false)]
     pub curl: bool,
 
+    #[clap(long = "no-color",
+           help = "Do not use colors, when printing request with --dry or --curl",
+           takes_value = false)]
+    pub no_color: bool,
+
     #[clap(subcommand)]
     pub command: Option<Commands>,
 
@@ -187,6 +192,7 @@ impl CommandLineArgs {
         cfg.client.token = self.token.as_deref().map(String::from);
         cfg.dry = Some(self.dry);
         cfg.curl = Some(self.curl);
+        cfg.no_color = Some(self.no_color);
         // println!("ENV: {:?}", Config::from_env());
         cfg.fill_gaps_with(&Config::from_env());
         if !cfg.is_complete() {

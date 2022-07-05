@@ -7,6 +7,9 @@ use std::io::stdin;
 use http_types::Url;
 use ureq::{Agent, AgentBuilder};
 use sysinfo::{SystemExt, ProcessExt};
+use std::io::Write;
+use atty;
+use termcolor::{ColorChoice, Buffer, BufferWriter, WriteColor, ColorSpec, Color};
 use super::config::Config;
 use super::structs::{JsonMap, pprint_json};
 
@@ -105,7 +108,7 @@ pub fn run_request(cfg: &Config, mut client_request: ClientRequest) {
         if cfg.use_curl_syntax() {
             display_request_curl(cfg, client_request)
         } else {
-            display_request_plain(cfg, client_request)
+            display_request_plain(cfg, client_request).unwrap();
         }
         return
     }
@@ -167,35 +170,98 @@ fn request_method_name(client_request: &ClientRequest) -> &str {
     }
 }
 
-pub fn display_request_plain(cfg: &Config, client_request: ClientRequest) {
+fn color_choice(cfg: &Config) -> ColorChoice {
+    if cfg.allow_color() && atty::is(atty::Stream::Stdout) {
+        ColorChoice::Auto
+    } else {
+        ColorChoice::Never
+    }
+}
+
+type IoResult = Result<(), std::io::Error>;
+
+fn reset_color(buf: &mut Buffer) -> IoResult {
+    buf.set_color(ColorSpec::new().set_reset(true))?;
+    IoResult::Ok(())
+}
+
+fn set_color(buf: &mut Buffer, color: Color, intense: bool, dimmed: bool) -> IoResult {
+    buf.set_color(ColorSpec::new()
+        .set_fg(Some(color))
+        .set_intense(intense)
+        .set_dimmed(dimmed))?;
+    IoResult::Ok(())
+}
+
+pub fn display_request_plain(cfg: &Config, client_request: ClientRequest) -> IoResult {
     let method = request_method_name(&client_request);
     let host_url_str = cfg.server.get_api_url();
     let host_url = Url::parse(&host_url_str).unwrap();
 
-    println!("Server: {}", host_url_str);
-    println!("Request:");
-    println!("");
-    println!("{} {} HTTP/1.1", method, client_request.route);
+    let bw = BufferWriter::stdout(color_choice(cfg));
+    let mut buf = bw.buffer();
 
-    println!("Host: {}:{}", host_url.host_str().unwrap(), host_url.port_or_known_default().unwrap());
+    set_color(&mut buf, Color::White, false, true)?;
+    write!(&mut buf, "Server")?;
+    set_color(&mut buf, Color::White, false, false)?;
+    write!(&mut buf, ": ")?;
+    set_color(&mut buf, Color::White, true, false)?;
+    writeln!(&mut buf, "{}", host_url_str)?;
+    reset_color(&mut buf)?;
+    writeln!(&mut buf, "")?;
+    set_color(&mut buf, Color::Blue, true, false)?;
+    write!(&mut buf, "{} ", method)?;
+    set_color(&mut buf, Color::Cyan, true, false)?;
+    write!(&mut buf, "/{} ", client_request.route)?;
+    set_color(&mut buf, Color::White, false, true)?;
+    write!(&mut buf, "HTTP/1.1")?;
+    buf.set_color(ColorSpec::new().set_reset(true))?;
+    writeln!(&mut buf, "")?;
+
+    fn write_header(buf: &mut Buffer, name: &str, value: &str) -> IoResult {
+        set_color(buf, Color::White, false, true)?;
+        write!(buf, "{}", name)?;
+        set_color(buf, Color::White, false, false)?;
+        write!(buf, ": ")?;
+        set_color(buf, Color::Yellow, true, false)?;
+        write!(buf, "{}", value)?;
+        reset_color(buf)?;
+        writeln!(buf, "")?;
+        IoResult::Ok(())
+    }
+
+    write_header(&mut buf, "Host", &format!("{}:{}",
+            host_url.host_str().unwrap(),
+            host_url.port_or_known_default().unwrap()))?;
     for (name, value) in &client_request.headers {
-        println!("{}: {}", name, value);
+        write_header(&mut buf, name, value)?;
     }
     match client_request.body {
         ClientRequestBody::None => {},
         ClientRequestBody::Json(data) => {
-            println!("");
-            println!("{}", pprint_json(&data));
+            writeln!(&mut buf, "")?;
+            buf.set_color(ColorSpec::new().set_fg(Some(Color::Green)))?;
+            write!(&mut buf, "{}", pprint_json(&data))?;
+            buf.set_color(ColorSpec::new().set_reset(true))?;
+            writeln!(&mut buf, "")?;
         },
         ClientRequestBody::FileContent(path) => {
-            println!("");
-            println!("<FILE CONTENT: {}>", path.to_string_lossy());
+            writeln!(&mut buf, "")?;
+            buf.set_color(ColorSpec::new().set_fg(Some(Color::Green)).set_dimmed(true))?;
+            write!(&mut buf, "<FILE CONTENT: {}>", path.to_string_lossy())?;
+            buf.set_color(ColorSpec::new().set_reset(true))?;
+            writeln!(&mut buf, "")?;
         },
         ClientRequestBody::StdIn => {
-            println!("");
-            println!("<STDIN>");
+            writeln!(&mut buf, "")?;
+            buf.set_color(ColorSpec::new().set_fg(Some(Color::Green)).set_dimmed(true))?;
+            write!(&mut buf, "<STDIN>")?;
+            buf.set_color(ColorSpec::new().set_reset(true))?;
+            writeln!(&mut buf, "")?;
         }
     }
+    bw.print(&buf)?;
+    IoResult::Ok(())
 }
 
 fn parent_exe() -> Option<String> {

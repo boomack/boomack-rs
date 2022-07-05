@@ -256,6 +256,7 @@ dependencies = [
 name = "boom"
 version = "0.1.0"
 dependencies = [
+ "atty",
  "base64",
  "clap",
  "const_format",
@@ -265,6 +266,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sysinfo",
+ "termcolor",
  "ureq",
  "yaml-rust",
 ]

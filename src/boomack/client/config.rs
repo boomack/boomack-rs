@@ -107,6 +107,7 @@ pub struct Config {
     pub client: ClientConfig,
     pub dry: Option<bool>,
     pub curl: Option<bool>,
+    pub no_color: Option<bool>,
 }
 
 impl ServerConfig {
@@ -209,6 +210,7 @@ impl Config {
             client: ClientConfig::new(),
             dry: None,
             curl: None,
+            no_color: None,
         }
     }
     pub fn from_env() -> Config {
@@ -217,6 +219,7 @@ impl Config {
             client: ClientConfig::from_env(),
             dry: None,
             curl: None,
+            no_color: None,
         }
     }
     pub fn from_yaml(data: &Yaml) -> Config {
@@ -238,11 +241,13 @@ impl Config {
             client: client.unwrap_or_else(ClientConfig::new),
             dry: None,
             curl: None,
+            no_color: None,
         }
     }
 
     pub fn is_dry_run(&self) -> bool { self.dry.unwrap_or(false) || self.use_curl_syntax() }
     pub fn use_curl_syntax(&self) -> bool { self.curl.unwrap_or(false) }
+    pub fn allow_color(&self) -> bool { !self.no_color.unwrap_or(false) }
 
     pub fn is_complete(&self) -> bool {
         return self.server.is_complete()
@@ -253,6 +258,7 @@ impl Config {
         self.client.fill_gaps_with(&other.client);
         fill_gap(&mut self.dry, &other.dry);
         fill_gap(&mut self.curl, &other.curl);
+        fill_gap(&mut self.no_color, &other.no_color);
     }
 
     fn load_config_file(&mut self, path: &Path) -> bool {
