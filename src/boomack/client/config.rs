@@ -49,14 +49,6 @@ fn lookup_yaml_str(data: &Yaml, key: &str) -> Option<String> {
         } else { None }
     })
 }
-// fn lookup_yaml_bool(data: &Yaml, key: &str) -> Option<bool> {
-//     lookup_yaml(data, key).and_then(|v| {
-//         if let Yaml::Boolean(x) = v
-//         {
-//             Some(*x)
-//         } else { None }
-//     })
-// }
 fn lookup_yaml_u16(data: &Yaml, key: &str) -> Option<u16> {
     lookup_yaml(data, key).and_then(|v| {
         if let Yaml::Integer(n) = v
@@ -204,12 +196,6 @@ impl ClientConfig {
         fill_gap(&mut self.retry, &other.retry);
         fill_gap(&mut self.token, &other.token);
     }
-    // pub fn fill_gaps_with_yaml(&mut self, data: &Yaml) {
-    //     fill_gap(&mut self.format, &lookup_yaml_str(data, "format"));
-    //     fill_gap(&mut self.timeout, &lookup_yaml_u32(data, "timeout"));
-    //     fill_gap(&mut self.retry, &lookup_yaml_u32(data, "retry"));
-    //     fill_gap(&mut self.token, &lookup_yaml_str(data, "token"));
-    // }
 
     pub fn get_format(&self) -> String { with_def(&self.format, DEFAULT_FORMAT) }
     pub fn get_timeout(&self) -> f32 { self.timeout.unwrap_or(DEFAULT_TIMEOUT) }
