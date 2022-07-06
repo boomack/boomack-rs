@@ -102,16 +102,18 @@ impl ClientRequest {
 
 pub fn run_request(cfg: &Config, mut client_request: ClientRequest) {
     client_request.set_header("Accept", cfg.client.get_format());
-    client_request.set_header("User-Agent", format!("boomack-client-rs/{}", env!("CARGO_PKG_VERSION")));
 
     if cfg.is_dry_run() {
         if cfg.use_curl_syntax() {
-            display_request_curl(cfg, client_request)
+            display_request_curl(cfg, client_request).unwrap();
         } else {
             display_request_plain(cfg, client_request).unwrap();
         }
         return
     }
+
+    client_request.set_header("User-Agent", format!("boomack-client-rs/{}", env!("CARGO_PKG_VERSION")));
+
     let request_url = build_request_url(cfg, &client_request.route);
     for attempt in 1..=cfg.client.get_retry() + 1 {
         let agent = init_agent(cfg);
@@ -201,29 +203,29 @@ pub fn display_request_plain(cfg: &Config, client_request: ClientRequest) -> IoR
     let bw = BufferWriter::stdout(color_choice(cfg));
     let mut buf = bw.buffer();
 
-    set_color(&mut buf, Color::White, false, true)?;
-    write!(&mut buf, "Server")?;
-    set_color(&mut buf, Color::White, false, false)?;
-    write!(&mut buf, ": ")?;
-    set_color(&mut buf, Color::White, true, false)?;
-    writeln!(&mut buf, "{}", host_url_str)?;
-    reset_color(&mut buf)?;
-    writeln!(&mut buf, "")?;
+    // set_color(&mut buf, Color::White, false, true)?;
+    // write!(&mut buf, "Server")?;
+    // set_color(&mut buf, Color::White, false, false)?;
+    // write!(&mut buf, ": ")?;
+    // set_color(&mut buf, Color::Cyan, true, false)?;
+    // writeln!(&mut buf, "{}", host_url_str)?;
+    // reset_color(&mut buf)?;
+    // writeln!(&mut buf, "")?;
     set_color(&mut buf, Color::Blue, true, false)?;
     write!(&mut buf, "{} ", method)?;
     set_color(&mut buf, Color::Cyan, true, false)?;
-    write!(&mut buf, "/{} ", client_request.route)?;
+    write!(&mut buf, "/v1/{} ", client_request.route)?;
     set_color(&mut buf, Color::White, false, true)?;
     write!(&mut buf, "HTTP/1.1")?;
     buf.set_color(ColorSpec::new().set_reset(true))?;
     writeln!(&mut buf, "")?;
 
-    fn write_header(buf: &mut Buffer, name: &str, value: &str) -> IoResult {
+    fn write_header(buf: &mut Buffer, name: &str, value: &str, color: Color, intense: bool) -> IoResult {
         set_color(buf, Color::White, false, true)?;
         write!(buf, "{}", name)?;
         set_color(buf, Color::White, false, false)?;
         write!(buf, ": ")?;
-        set_color(buf, Color::Yellow, true, false)?;
+        set_color(buf, color, intense, false)?;
         write!(buf, "{}", value)?;
         reset_color(buf)?;
         writeln!(buf, "")?;
@@ -231,30 +233,34 @@ pub fn display_request_plain(cfg: &Config, client_request: ClientRequest) -> IoR
     }
 
     write_header(&mut buf, "Host", &format!("{}:{}",
-            host_url.host_str().unwrap(),
-            host_url.port_or_known_default().unwrap()))?;
+        host_url.host_str().unwrap(),
+        host_url.port_or_known_default().unwrap()),
+        Color::Cyan, true)?;
     for (name, value) in &client_request.headers {
-        write_header(&mut buf, name, value)?;
+        write_header(&mut buf, name, value, Color::Yellow, true)?;
+    }
+    if matches!(client_request.body, ClientRequestBody::Json(_)) {
+        write_header(&mut buf, "Content-Type", "application/json", Color::Yellow, true)?;
     }
     match client_request.body {
         ClientRequestBody::None => {},
         ClientRequestBody::Json(data) => {
             writeln!(&mut buf, "")?;
-            buf.set_color(ColorSpec::new().set_fg(Some(Color::Green)))?;
+            buf.set_color(ColorSpec::new().set_fg(Some(Color::Green)).set_intense(true))?;
             write!(&mut buf, "{}", pprint_json(&data))?;
             buf.set_color(ColorSpec::new().set_reset(true))?;
             writeln!(&mut buf, "")?;
         },
         ClientRequestBody::FileContent(path) => {
             writeln!(&mut buf, "")?;
-            buf.set_color(ColorSpec::new().set_fg(Some(Color::Green)).set_dimmed(true))?;
+            buf.set_color(ColorSpec::new().set_fg(Some(Color::Green)))?;
             write!(&mut buf, "<FILE CONTENT: {}>", path.to_string_lossy())?;
             buf.set_color(ColorSpec::new().set_reset(true))?;
             writeln!(&mut buf, "")?;
         },
         ClientRequestBody::StdIn => {
             writeln!(&mut buf, "")?;
-            buf.set_color(ColorSpec::new().set_fg(Some(Color::Green)).set_dimmed(true))?;
+            buf.set_color(ColorSpec::new().set_fg(Some(Color::Green)))?;
             write!(&mut buf, "<STDIN>")?;
             buf.set_color(ColorSpec::new().set_reset(true))?;
             writeln!(&mut buf, "")?;
@@ -314,28 +320,37 @@ fn get_parent_shell() -> ParentShell {
     return ParentShell::Unknown;
 }
 
-pub fn display_request_curl(cfg: &Config, client_request: ClientRequest) {
-    let mut cl = String::from("curl");
+pub fn display_request_curl(cfg: &Config, client_request: ClientRequest) -> IoResult {
+    let bw = BufferWriter::stdout(color_choice(cfg));
+    let mut buf = bw.buffer();
+
+    fn flag(buf: &mut Buffer, name: &str, value: &str, color: Color, intense: bool) -> IoResult {
+        set_color(buf, Color::White, false, false)?;
+        write!(buf, " {}", name)?;
+        set_color(buf, color, intense, false)?;
+        write!(buf, " {}", value)?;
+        reset_color(buf)?;
+        Ok(())
+    }
+
+    reset_color(&mut buf)?;
+    set_color(&mut buf, Color::White, true, false)?;
+    write!(&mut buf, "curl")?;
+
     // if !matches!(&client_request.method, ClientRequestMethod::GET) {
         let method = request_method_name(&client_request);
-        cl.push_str(" -X ");
-        cl.push_str(&method);
+        flag(&mut buf, "-X", method, Color::Blue, true)?;
     // }
     if let Some(timeout) = cfg.client.timeout {
-        cl.push_str(" --connect-timeout ");
-        cl.push_str(&timeout.to_string());
+        flag(&mut buf, "--connect-timeout", &timeout.to_string(), Color::White, false)?;
     }
     for (name, value) in &client_request.headers {
-        cl.push_str(" -H \"");
-        cl.push_str(name);
-        cl.push_str(": ");
-        cl.push_str(value);
-        cl.push('"');
+        flag(&mut buf, "-H", &format!("\"{}: {}\"", name, value), Color::Yellow, true)?;
     }
     match client_request.body {
         ClientRequestBody::None => {},
         ClientRequestBody::Json(data) => {
-            cl.push_str(" -H \"Content-Type: application/json\"");
+            flag(&mut buf, "-H", "\"Content-Type: application/json\"", Color::Yellow, true)?;
             let mut json = serde_json::to_string(&data).unwrap();
             match get_parent_shell() {
                 ParentShell::Cmd => {
@@ -351,22 +366,20 @@ pub fn display_request_curl(cfg: &Config, client_request: ClientRequest) {
                     json = json.replace('"', "\\\"");
                 },
             }
-            cl.push_str(" -d \"");
-            cl.push_str(&json);
-            cl.push('"');
+            flag(&mut buf, "-d", &format!("\"{}\"", json), Color::Green, true)?;
         },
         ClientRequestBody::FileContent(path) => {
-            cl.push_str(" --data-binary \"@");
-            cl.push_str(&path.to_string_lossy());
-            cl.push('"');
+            flag(&mut buf, " --data-binary", &format!(" \"@{}\"", path.to_string_lossy()), Color::Green, false)?;
         },
         ClientRequestBody::StdIn => {
-            cl.push_str(" --data-binary @-")
+            flag(&mut buf, " --data-binary", " @-", Color::Green, false)?;
         },
     }
-    cl.push(' ');
     let request_url = build_request_url(cfg, &client_request.route);
-    cl.push_str(&request_url);
+    set_color(&mut buf, Color::Cyan, true, false)?;
+    write!(&mut buf, " {}", request_url)?;
+    reset_color(&mut buf)?;
 
-    println!("{}", cl);
+    bw.print(&buf)?;
+    IoResult::Ok(())
 }
