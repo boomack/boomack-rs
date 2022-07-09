@@ -8,9 +8,8 @@ use http_types::Url;
 use ureq::{Agent, AgentBuilder};
 use sysinfo::{SystemExt, ProcessExt};
 use std::io::Write;
-use atty;
-use termcolor::{ColorChoice, Buffer, BufferWriter, WriteColor, ColorSpec, Color};
-use super::config::Config;
+use termcolor::{Buffer, BufferWriter, WriteColor, ColorSpec, Color};
+use super::config::{Config, trace};
 use super::structs::{JsonMap, pprint_json};
 
 pub fn build_request_url(cfg: &Config, route: &str) -> String {
@@ -116,6 +115,7 @@ pub fn run_request(cfg: &Config, mut client_request: ClientRequest) {
 
     let request_url = build_request_url(cfg, &client_request.route);
     for attempt in 1..=cfg.client.get_retry() + 1 {
+        trace(cfg, &format!("Attempt {}", attempt));
         let agent = init_agent(cfg);
         let mut req = match client_request.method {
             // ClientRequestMethod::GET => agent.get(&request_url),
@@ -126,6 +126,7 @@ pub fn run_request(cfg: &Config, mut client_request: ClientRequest) {
         for (name, value) in &client_request.headers {
             req = req.set(name, value);
         }
+        trace(cfg, &format!("Sending request to {}", request_url));
         let res = match &client_request.body {
             ClientRequestBody::None => req.call(),
             ClientRequestBody::Json(data) => req.send_json(data),
@@ -137,6 +138,7 @@ pub fn run_request(cfg: &Config, mut client_request: ClientRequest) {
         };
         match res {
             Ok(res) => {
+                trace(cfg, &format!("Received HTTP response [{}] {}", res.status(), res.status_text()));
                 print!("{}", res.into_string().unwrap_or(String::from("<BINARY RESPONSE CONTENT>")));
                 break;
             },
@@ -146,11 +148,13 @@ pub fn run_request(cfg: &Config, mut client_request: ClientRequest) {
                 }
                 match err {
                     ureq::Error::Status(code, res) => {
+                        trace(cfg, &format!("Received HTTP response [{}] {}", res.status(), res.status_text()));
                         eprintln!("HTTP Status {}", code);
                         eprintln!();
                         print!("{}", res.into_string().unwrap_or(String::from("<BINARY RESPONSE CONTENT>")));
                     },
                     ureq::Error::Transport(err) => {
+                        trace(cfg, "Network error");
                         eprintln!("{}", err.message().unwrap());
                         if let Some(source) = err.source() {
                             eprintln!("{}", source);
@@ -169,14 +173,6 @@ fn request_method_name(client_request: &ClientRequest) -> &str {
         ClientRequestMethod::POST => "POST",
         // ClientRequestMethod::PUT => "PUT",
         // ClientRequestMethod::DELETE => "DELETE",
-    }
-}
-
-fn color_choice(cfg: &Config) -> ColorChoice {
-    if cfg.allow_color() && atty::is(atty::Stream::Stdout) {
-        ColorChoice::Auto
-    } else {
-        ColorChoice::Never
     }
 }
 
@@ -200,7 +196,7 @@ pub fn display_request_plain(cfg: &Config, client_request: ClientRequest) -> IoR
     let host_url_str = cfg.server.get_api_url();
     let host_url = Url::parse(&host_url_str).unwrap();
 
-    let bw = BufferWriter::stdout(color_choice(cfg));
+    let bw = BufferWriter::stdout(cfg.color_choice());
     let mut buf = bw.buffer();
 
     // set_color(&mut buf, Color::White, false, true)?;
@@ -215,16 +211,14 @@ pub fn display_request_plain(cfg: &Config, client_request: ClientRequest) -> IoR
     write!(&mut buf, "{} ", method)?;
     set_color(&mut buf, Color::Cyan, true, false)?;
     write!(&mut buf, "/v1/{} ", client_request.route)?;
-    set_color(&mut buf, Color::White, false, true)?;
+    set_color(&mut buf, Color::White, false, false)?;
     write!(&mut buf, "HTTP/1.1")?;
     buf.set_color(ColorSpec::new().set_reset(true))?;
     writeln!(&mut buf, "")?;
 
     fn write_header(buf: &mut Buffer, name: &str, value: &str, color: Color, intense: bool) -> IoResult {
-        set_color(buf, Color::White, false, true)?;
-        write!(buf, "{}", name)?;
         set_color(buf, Color::White, false, false)?;
-        write!(buf, ": ")?;
+        write!(buf, "{}: ", name)?;
         set_color(buf, color, intense, false)?;
         write!(buf, "{}", value)?;
         reset_color(buf)?;
@@ -321,7 +315,7 @@ fn get_parent_shell() -> ParentShell {
 }
 
 pub fn display_request_curl(cfg: &Config, client_request: ClientRequest) -> IoResult {
-    let bw = BufferWriter::stdout(color_choice(cfg));
+    let bw = BufferWriter::stdout(cfg.color_choice());
     let mut buf = bw.buffer();
 
     fn flag(buf: &mut Buffer, name: &str, value: &str, color: Color, intense: bool) -> IoResult {

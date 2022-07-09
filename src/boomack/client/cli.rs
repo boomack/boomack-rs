@@ -5,7 +5,7 @@ use http_types::url::{Url, Host};
 use clap::{Parser, Args, ArgGroup, Subcommand};
 use serde::{Serialize};
 use super::structs::*;
-use super::config::{Config};
+use super::config::{Config, trace};
 use super::display::{display_text, display_url, display_file, display_stdin};
 
 fn as_url(url_str: &str) -> Option<Url> {
@@ -67,6 +67,11 @@ pub struct CommandLineArgs {
            help = "Do not use colors, when printing request with --dry or --curl",
            takes_value = false)]
     pub no_color: bool,
+
+    #[clap(long = "verbose",
+           help = "Display additional output",
+           takes_value = false)]
+    pub verbose: bool,
 
     #[clap(subcommand)]
     pub command: Option<Commands>,
@@ -193,6 +198,7 @@ impl CommandLineArgs {
         cfg.dry = Some(self.dry);
         cfg.curl = Some(self.curl);
         cfg.no_color = Some(self.no_color);
+        cfg.verbose = Some(self.verbose);
         // println!("ENV: {:?}", Config::from_env());
         cfg.fill_gaps_with(&Config::from_env());
         if !cfg.is_complete() {
@@ -364,8 +370,6 @@ pub fn dispatch_command(args: &CommandLineArgs, cfg: &Config) -> i32 {
 }
 
 pub fn dispatch_display_command(cfg: &Config, cmd: &DisplayCommand) -> i32 {
-    // println!("RAW OPTIONS: {:?}", cfg);
-
     let mut text_arg: Option<&str> = cmd.text_input.as_deref();
     let mut url_arg: Option<&str> = cmd.url_input.as_deref();
     let mut file_arg: Option<&str> = cmd.file_input.as_deref();
@@ -394,27 +398,27 @@ pub fn dispatch_display_command(cfg: &Config, cmd: &DisplayCommand) -> i32 {
         options = merge_layers(option_layers);
     }
 
-    // if cfg.is_dry_run() {
-    //     println!("Options: {}", pprint_json(&options));
-    //     return 0;
-    // }
+    if cfg.is_verbose() {
+        trace(cfg, &format!("DISPLAY OPTIONS: {}", pprint_json(&options)));
+    }
 
     if let Some(text_input) = text_arg {
-        // println!("Text Request: {}", text_input);
+        trace(cfg, "Text request");
         display_text(cfg, cmd, options, text_input);
     } else if let Some(file_input) = file_arg {
         if !cmd.no_file_url && has_local_host(&cfg.server.get_api_url()) {
-            // println!("File Request as File URL: {}", file_input);
-            display_url(cfg, cmd, options, &file_url(file_input));
+            let file_url = file_url(file_input);
+            trace(cfg, &format!("File request as file URL: {}", file_url));
+            display_url(cfg, cmd, options, &file_url);
         } else {
-            // println!("File Request as Stream: {}", file_input);
+            trace(cfg, &format!("File request as stream: {}", file_input));
             display_file(cfg, cmd, options, file_input);
         }
     } else if let Some(url_input) = url_arg {
-        // println!("URL Request: {}", url_input);
+        trace(cfg, &format!("URL request: {}", url_input));
         display_url(cfg, cmd, options, url_input);
     } else {
-        // println!("Try reading from STDIN...");
+        trace(cfg, "Trying to read from STDIN");
         if stdin_consumed {
             panic!("Can not read display content from STDIN, because STDIN was already consumed for an option");
         }

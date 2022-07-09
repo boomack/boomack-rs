@@ -1,12 +1,14 @@
-use std::str::{FromStr};
-use std::iter::{IntoIterator};
-use std::path::{Path};
-use std::fs::{read_to_string};
-use std::env::{current_dir};
+use std::str::FromStr;
+use std::iter::IntoIterator;
+use std::path::Path;
+use std::fs::read_to_string;
+use std::env::current_dir;
+use std::io::Write;
 use const_format::concatcp;
-use directories::{BaseDirs};
+use directories::BaseDirs;
 use serde::{Serialize, Deserialize};
 use yaml_rust::{YamlLoader, Yaml};
+use termcolor::{ColorChoice, StandardStream, WriteColor, ColorSpec, Color};
 
 const DEFAULT_HOST: &str = "localhost";
 const DEFAULT_PORT: u16 = 3000;
@@ -108,6 +110,7 @@ pub struct Config {
     pub dry: Option<bool>,
     pub curl: Option<bool>,
     pub no_color: Option<bool>,
+    pub verbose: Option<bool>,
 }
 
 impl ServerConfig {
@@ -211,6 +214,7 @@ impl Config {
             dry: None,
             curl: None,
             no_color: None,
+            verbose: None,
         }
     }
     pub fn from_env() -> Config {
@@ -220,6 +224,7 @@ impl Config {
             dry: None,
             curl: None,
             no_color: None,
+            verbose: None,
         }
     }
     pub fn from_yaml(data: &Yaml) -> Config {
@@ -242,16 +247,25 @@ impl Config {
             dry: None,
             curl: None,
             no_color: None,
+            verbose: None,
         }
     }
 
     pub fn is_dry_run(&self) -> bool { self.dry.unwrap_or(false) || self.use_curl_syntax() }
     pub fn use_curl_syntax(&self) -> bool { self.curl.unwrap_or(false) }
     pub fn allow_color(&self) -> bool { !self.no_color.unwrap_or(false) }
+    pub fn is_verbose(&self) -> bool { self.verbose.unwrap_or(false) }
 
     pub fn is_complete(&self) -> bool {
         return self.server.is_complete()
             && self.client.is_complete()
+    }
+    pub fn color_choice(&self) -> ColorChoice {
+        if self.allow_color() && atty::is(atty::Stream::Stdout) {
+            ColorChoice::Auto
+        } else {
+            ColorChoice::Never
+        }
     }
     pub fn fill_gaps_with(&mut self, other: &Config) {
         self.server.fill_gaps_with(&other.server);
@@ -327,5 +341,16 @@ impl Config {
         if let Some(home_dir) = &home_dir {
             self.load_config_file_any_ext(&home_dir.join(USER_SERVER_CONFIG_FILE));
         }
+    }
+}
+
+pub fn trace(cfg: &Config, msg: &str) {
+    if cfg.is_verbose() {
+        let mut stdout = StandardStream::stdout(cfg.color_choice());
+        let _color_result = stdout.set_color(
+            ColorSpec::new().set_fg(Some(Color::White)).set_dimmed(true));
+        writeln!(&mut stdout, "{}", msg).unwrap();
+        let _color_result = stdout.set_color(
+            ColorSpec::new().set_reset(true));
     }
 }
