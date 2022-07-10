@@ -4,7 +4,7 @@ use http_types::url::Url;
 use http_types::mime::Mime;
 use http_types::headers::{HeaderValues, ToHeaderValues};
 use super::cli::{DisplayCommand};
-use super::config::{Config, trace};
+use super::config::{Config};
 use super::structs::*;
 use super::api::*;
 
@@ -112,7 +112,7 @@ pub fn display_url(
     } else {
         derived_content_type = derive_content_type_from_url(url);
         if let Some(mime) = &derived_content_type {
-            trace(&cfg, &format!("MIME type from file extension in URL path: {}", mime));
+            trace!(cfg, "MIME type from file extension in URL path: {}", mime);
         }
         derived_content_type.as_deref()
     };
@@ -167,7 +167,7 @@ pub fn display_file(
     } else {
         derived_content_type = derive_content_type_from_filename(filename);
         if let Some(mime) = &derived_content_type {
-            trace(&cfg, &format!("MIME type from file extension: {}", mime));
+            trace!(cfg, "MIME type from file extension: {}", mime);
         }
         derived_content_type.as_deref()
     };

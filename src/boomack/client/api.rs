@@ -9,7 +9,7 @@ use ureq::{Agent, AgentBuilder};
 use sysinfo::{SystemExt, ProcessExt};
 use std::io::Write;
 use termcolor::{Buffer, BufferWriter, WriteColor, ColorSpec, Color};
-use super::config::{Config, trace};
+use super::config::Config;
 use super::structs::{JsonMap, pprint_json};
 
 pub fn build_request_url(cfg: &Config, route: &str) -> String {
@@ -115,7 +115,7 @@ pub fn run_request(cfg: &Config, mut client_request: ClientRequest) {
 
     let request_url = build_request_url(cfg, &client_request.route);
     for attempt in 1..=cfg.client.get_retry() + 1 {
-        trace(cfg, &format!("Attempt {}", attempt));
+        trace!(cfg, "Attempt {}", attempt);
         let agent = init_agent(cfg);
         let mut req = match client_request.method {
             // ClientRequestMethod::GET => agent.get(&request_url),
@@ -126,7 +126,7 @@ pub fn run_request(cfg: &Config, mut client_request: ClientRequest) {
         for (name, value) in &client_request.headers {
             req = req.set(name, value);
         }
-        trace(cfg, &format!("Sending request to {}", request_url));
+        trace!(cfg, "Sending request to {}", request_url);
         let res = match &client_request.body {
             ClientRequestBody::None => req.call(),
             ClientRequestBody::Json(data) => req.send_json(data),
@@ -138,7 +138,7 @@ pub fn run_request(cfg: &Config, mut client_request: ClientRequest) {
         };
         match res {
             Ok(res) => {
-                trace(cfg, &format!("Received HTTP response [{}] {}", res.status(), res.status_text()));
+                trace!(cfg, "Received HTTP response [{}] {}", res.status(), res.status_text());
                 print!("{}", res.into_string().unwrap_or(String::from("<BINARY RESPONSE CONTENT>")));
                 break;
             },
@@ -148,13 +148,13 @@ pub fn run_request(cfg: &Config, mut client_request: ClientRequest) {
                 }
                 match err {
                     ureq::Error::Status(code, res) => {
-                        trace(cfg, &format!("Received HTTP response [{}] {}", res.status(), res.status_text()));
+                        trace!(cfg, "Received HTTP response [{}] {}", res.status(), res.status_text());
                         eprintln!("HTTP Status {}", code);
                         eprintln!();
                         print!("{}", res.into_string().unwrap_or(String::from("<BINARY RESPONSE CONTENT>")));
                     },
                     ureq::Error::Transport(err) => {
-                        trace(cfg, "Network error");
+                        trace!(cfg, "Network error");
                         eprintln!("{}", err.message().unwrap());
                         if let Some(source) = err.source() {
                             eprintln!("{}", source);

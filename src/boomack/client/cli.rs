@@ -5,7 +5,7 @@ use http_types::url::{Url, Host};
 use clap::{Parser, Args, ArgGroup, Subcommand};
 use serde::{Serialize};
 use super::structs::*;
-use super::config::{Config, trace};
+use super::config::Config;
 use super::display::{display_text, display_url, display_file, display_stdin};
 
 fn as_url(url_str: &str) -> Option<Url> {
@@ -399,26 +399,26 @@ pub fn dispatch_display_command(cfg: &Config, cmd: &DisplayCommand) -> i32 {
     }
 
     if cfg.is_verbose() {
-        trace(cfg, &format!("DISPLAY OPTIONS: {}", pprint_json(&options)));
+        trace!(cfg, "DISPLAY OPTIONS: {}", pprint_json(&options));
     }
 
     if let Some(text_input) = text_arg {
-        trace(cfg, "Text request");
+        trace!(cfg, "Text request");
         display_text(cfg, cmd, options, text_input);
     } else if let Some(file_input) = file_arg {
         if !cmd.no_file_url && has_local_host(&cfg.server.get_api_url()) {
             let file_url = file_url(file_input);
-            trace(cfg, &format!("File request as file URL: {}", file_url));
+            trace!(cfg, "File request as file URL: {}", file_url);
             display_url(cfg, cmd, options, &file_url);
         } else {
-            trace(cfg, &format!("File request as stream: {}", file_input));
+            trace!(cfg, "File request as stream: {}", file_input);
             display_file(cfg, cmd, options, file_input);
         }
     } else if let Some(url_input) = url_arg {
-        trace(cfg, &format!("URL request: {}", url_input));
+        trace!(cfg, "URL request: {}", url_input);
         display_url(cfg, cmd, options, url_input);
     } else {
-        trace(cfg, "Trying to read from STDIN");
+        trace!(cfg, "Trying to read from STDIN");
         if stdin_consumed {
             panic!("Can not read display content from STDIN, because STDIN was already consumed for an option");
         }

@@ -3,12 +3,11 @@ use std::iter::IntoIterator;
 use std::path::Path;
 use std::fs::read_to_string;
 use std::env::current_dir;
-use std::io::Write;
 use const_format::concatcp;
 use directories::BaseDirs;
 use serde::{Serialize, Deserialize};
 use yaml_rust::{YamlLoader, Yaml};
-use termcolor::{ColorChoice, StandardStream, WriteColor, ColorSpec, Color};
+use termcolor::ColorChoice;
 
 const DEFAULT_HOST: &str = "localhost";
 const DEFAULT_PORT: u16 = 3000;
@@ -341,16 +340,5 @@ impl Config {
         if let Some(home_dir) = &home_dir {
             self.load_config_file_any_ext(&home_dir.join(USER_SERVER_CONFIG_FILE));
         }
-    }
-}
-
-pub fn trace(cfg: &Config, msg: &str) {
-    if cfg.is_verbose() {
-        let mut stdout = StandardStream::stdout(cfg.color_choice());
-        let _color_result = stdout.set_color(
-            ColorSpec::new().set_fg(Some(Color::White)).set_dimmed(true));
-        writeln!(&mut stdout, "{}", msg).unwrap();
-        let _color_result = stdout.set_color(
-            ColorSpec::new().set_reset(true));
     }
 }
