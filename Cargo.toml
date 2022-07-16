@@ -10,8 +10,11 @@ edition = "2021"
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [profile.release]
-opt-level = "s"
-lto = true
+opt-level = "z" # s: optimize for size, z: also turn of loop vectorization
+lto = true # link time optimizations
+codegen-units = 1
+strip = true # strip symbols from binary
+panic = "abort"
 
 [dependencies]
 const_format = "0.2"
