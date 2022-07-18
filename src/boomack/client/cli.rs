@@ -147,7 +147,8 @@ pub struct CommandLineArgs {
 
     #[clap(short = 'p', long = "presets", value_name = "PRESET",
            help_heading = "DISPLAY OPTIONS",
-           help = "One or more IDs of presets to apply")]
+           help = "One or more IDs of presets to apply",
+           takes_value = true, multiple_values = true, multiple_occurrences = true)]
     presets: Vec<String>,
 
     #[clap(short = 'o', long = "options", value_name="OPTION",
@@ -297,7 +298,8 @@ pub struct DisplaySubCommandArguments {
     pub embed : bool,
 
     #[clap(short = 'p', long = "presets", value_name = "PRESET",
-           help = "One or more IDs of presets to apply")]
+           help = "One or more IDs of presets to apply",
+           takes_value = true, multiple_values = true, multiple_occurrences = true)]
     pub presets: Vec<String>,
 
     #[clap(short = 'o', long = "options", value_name="OPTION",
