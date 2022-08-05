@@ -3,7 +3,7 @@ use std::path::Path;
 use http_types::url::Url;
 use http_types::mime::Mime;
 use http_types::headers::{HeaderValues, ToHeaderValues};
-use super::cli::{DisplayCommand};
+use super::cli::display::{DisplayCommand};
 use super::config::{Config};
 use super::structs::*;
 use super::api::*;

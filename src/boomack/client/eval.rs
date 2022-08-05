@@ -1,5 +1,5 @@
 use std::path::PathBuf;
-use super::cli::{EvalCommand};
+use super::cli::eval::{EvalCommand};
 use super::config::{Config};
 use super::structs::*;
 use super::api::*;
