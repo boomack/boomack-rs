@@ -7,6 +7,7 @@ use serde::{Serialize};
 use super::structs::*;
 use super::config::Config;
 use super::display::{display_text, display_url, display_file, display_stdin};
+use super::eval::{eval_text, eval_file, eval_stdin};
 
 fn as_url(url_str: &str) -> Option<Url> {
     match Url::parse(url_str) {
@@ -191,6 +192,11 @@ pub struct DisplayCommand<'l> {
     pub debug: bool,
 }
 
+pub struct EvalCommand<'l> {
+    pub location: Option<&'l str>,
+    pub code: Option<&'l str>,
+}
+
 impl CommandLineArgs {
     pub fn build_config(&self) -> Config {
         let mut cfg = Config::new();
@@ -236,6 +242,9 @@ impl CommandLineArgs {
 pub enum Commands {
     #[clap(about = "Display media content")]
     Display(DisplaySubCommandArguments),
+
+    #[clap(about = "Evaluate JavaScript code inside a panel")]
+    Eval(EvalSubCommandArguments),
 }
 
 #[derive(Debug, Args, Serialize)]
@@ -340,6 +349,26 @@ impl DisplaySubCommandArguments {
     }
 }
 
+#[derive(Debug, Args, Serialize)]
+pub struct EvalSubCommandArguments {
+
+    #[clap(short = 'l', long = "location", alias = "target",
+    help = "Target panel: E. g. 'my-panel'")]
+    pub location: Option<String>,
+
+    #[clap(help = "Filename or text with JavaScript")]
+    pub code: Option<String>,
+}
+
+impl EvalSubCommandArguments {
+    fn get_eval_command(&self) -> EvalCommand {
+        EvalCommand {
+            location: self.location.as_deref(),
+            code: self.code.as_deref(),
+        }
+    }
+}
+
 pub fn parse_cli_args() -> CommandLineArgs {
     CommandLineArgs::parse()
 }
@@ -365,6 +394,7 @@ pub fn dispatch_command(args: &CommandLineArgs, cfg: &Config) -> i32 {
     if let Some(command) = &args.command {
         match command {
             Commands::Display(cmd) => dispatch_display_command(cfg, &cmd.get_display_command()),
+            Commands::Eval(cmd) => dispatch_eval_command(cfg, &cmd.get_eval_command()),
         }
     } else {
         dispatch_display_command(cfg, &args.get_display_command())
@@ -383,6 +413,17 @@ fn source_auto_content_uf<'t>(content: &'t Option<&str>, text: &mut Option<&'t s
             } else {
                 *text = Some(content);
             }
+        }
+    }
+}
+
+fn source_auto_content_f<'t>(content: &'t Option<&str>, text: &mut Option<&'t str>, filename: &mut Option<&'t str>) {
+    if let Some(content) = content.as_deref() {
+        let file_path = Path::new(&content);
+        if file_path.is_file() {
+            *filename = Some(content);
+        } else {
+            *text = Some(content);
         }
     }
 }
@@ -429,6 +470,26 @@ pub fn dispatch_display_command(cfg: &Config, cmd: &DisplayCommand) -> i32 {
             panic!("Can not read display content from STDIN, because STDIN was already consumed for an option");
         }
         display_stdin(cfg, cmd, options);
+    }
+
+    return 0;
+}
+
+pub fn dispatch_eval_command(cfg: &Config, cmd: &EvalCommand) -> i32 {
+    let mut text_content: Option<&str> = None;
+    let mut file_content: Option<&str> = None;
+
+    source_auto_content_f(&cmd.code, &mut text_content, &mut file_content);
+
+    if let Some(text_input) = text_content {
+        trace!(cfg, "JavaScript from text string");
+        eval_text(cfg, cmd, text_input);
+    } else if let Some(file_input) = file_content {
+        trace!(cfg, "JavaScript form file: {}", file_input);
+        eval_file(cfg, cmd, file_input);
+    } else {
+        trace!(cfg, "Trying to read JavaScript from STDIN");
+        eval_stdin(cfg, cmd);
     }
 
     return 0;
