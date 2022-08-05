@@ -1,11 +1,11 @@
-mod boomack;
-
 use std::process::exit;
-use boomack::client::structs::pprint_json;
-use boomack::client::cli::{
+use crate::cli::{
     parse_cli_args,
+    pprint_json,
     dispatch_command,
 };
+
+mod cli;
 
 fn main() {
     let args = parse_cli_args();

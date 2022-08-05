@@ -1,171 +1,14 @@
-use std::time::Duration;
-use std::collections::HashMap;
-use std::error::Error;
-use std::path::PathBuf;
-use std::fs::File;
-use std::io::stdin;
-use http_types::Url;
-use ureq::{Agent, AgentBuilder};
-use sysinfo::{SystemExt, ProcessExt};
 use std::io::Write;
+use http_types::Url;
+use sysinfo::{SystemExt, ProcessExt};
 use termcolor::{Buffer, BufferWriter, WriteColor, ColorSpec, Color};
-use super::config::Config;
-use super::structs::{JsonMap, pprint_json};
-
-pub fn build_request_url(cfg: &Config, route: &str) -> String {
-    let mut url = cfg.server.get_api_url();
-    if !url.ends_with('/') { url.push('/'); }
-    url.push_str("v1/");
-    url.push_str(if route.starts_with('/') { &route[1..] } else { route });
-    url
-}
-
-pub fn init_agent(cfg: &Config) -> Agent {
-    AgentBuilder::new()
-        .timeout_connect(Duration::from_secs_f32(cfg.client.get_timeout()))
-        .build()
-}
-
-pub fn parse_location(location: Option<&str>) -> (Option<&str>, Option<&str>) {
-    match location {
-        Some(location) if location.contains('/') => {
-            let s = location.find('/').unwrap();
-            let panel_id = &location[..s];
-            let slot_id = &location[s+1..];
-            (if panel_id.is_empty() { None } else { Some(panel_id) },
-             if slot_id.is_empty() { None } else { Some(slot_id) })
-        },
-        Some(slot) => { (None, Some(slot)) },
-        None => { (None, None) },
-    }
-}
-
-pub enum ClientRequestMethod {
-    // GET,
-    POST,
-    // PUT,
-    // DELETE,
-}
-
-pub type ClientRequestHeaders = HashMap<String, String>;
-
-pub enum ClientRequestBody {
-    None,
-    Json(JsonMap),
-    FileContent(PathBuf),
-    StdIn,
-}
-
-pub struct ClientRequest {
-    pub method: ClientRequestMethod,
-    pub route: String,
-    pub headers: ClientRequestHeaders,
-    pub body: ClientRequestBody,
-}
-
-impl ClientRequest {
-
-    pub fn new(method: ClientRequestMethod, route: String) -> ClientRequest {
-        ClientRequest {
-            method: method,
-            route: route,
-            headers: HashMap::new(),
-            body: ClientRequestBody::None,
-        }
-    }
-
-    pub fn set_header<K, V>(&mut self, name: K, value: V)
-        where K : Into<String>, V : Into<String>
-    {
-        self.headers.insert(name.into(), value.into());
-    }
-
-    pub fn set_json_body(&mut self, data: JsonMap) {
-        self.body = ClientRequestBody::Json(data);
-    }
-
-    pub fn set_file_body(&mut self, filename: PathBuf) {
-        self.body = ClientRequestBody::FileContent(filename);
-    }
-
-    pub fn set_stdin_body(&mut self) {
-        self.body = ClientRequestBody::StdIn;
-    }
-
-    // pub fn get(route: String) -> ClientRequest { Self::new(ClientRequestMethod::GET, route) }
-    pub fn post(route: String) -> ClientRequest { Self::new(ClientRequestMethod::POST, route) }
-    // pub fn put(route: String) -> ClientRequest { Self::new(ClientRequestMethod::PUT, route) }
-    // pub fn delete(route: String) -> ClientRequest { Self::new(ClientRequestMethod::DELETE, route) }
-
-}
-
-pub fn run_request(cfg: &Config, mut client_request: ClientRequest) {
-    client_request.set_header("Accept", cfg.client.get_format());
-
-    if cfg.is_dry_run() {
-        if cfg.use_curl_syntax() {
-            display_request_curl(cfg, client_request).unwrap();
-        } else {
-            display_request_plain(cfg, client_request).unwrap();
-        }
-        return
-    }
-
-    client_request.set_header("User-Agent", format!("boomack-client-rs/{}", env!("CARGO_PKG_VERSION")));
-
-    let request_url = build_request_url(cfg, &client_request.route);
-    for attempt in 1..=cfg.client.get_retry() + 1 {
-        trace!(cfg, "Attempt {}", attempt);
-        let agent = init_agent(cfg);
-        let mut req = match client_request.method {
-            // ClientRequestMethod::GET => agent.get(&request_url),
-            ClientRequestMethod::POST => agent.post(&request_url),
-            // ClientRequestMethod::PUT => agent.put(&request_url),
-            // ClientRequestMethod::DELETE => agent.delete(&request_url),
-        };
-        for (name, value) in &client_request.headers {
-            req = req.set(name, value);
-        }
-        trace!(cfg, "Sending request to {}", request_url);
-        let res = match &client_request.body {
-            ClientRequestBody::None => req.call(),
-            ClientRequestBody::Json(data) => req.send_json(data),
-            ClientRequestBody::FileContent(filename) => {
-                let file_in = File::open(filename).expect("Could not open input file");
-                req.send(file_in)
-            },
-            ClientRequestBody::StdIn => req.send(stdin()),
-        };
-        match res {
-            Ok(res) => {
-                trace!(cfg, "Received HTTP response [{}] {}", res.status(), res.status_text());
-                print!("{}", res.into_string().unwrap_or(String::from("<BINARY RESPONSE CONTENT>")));
-                break;
-            },
-            Err(err) => {
-                if cfg.client.get_retry() > 0 {
-                    eprintln!("Attempt {} failed", attempt);
-                }
-                match err {
-                    ureq::Error::Status(code, res) => {
-                        trace!(cfg, "Received HTTP response [{}] {}", res.status(), res.status_text());
-                        eprintln!("HTTP Status {}", code);
-                        eprintln!();
-                        print!("{}", res.into_string().unwrap_or(String::from("<BINARY RESPONSE CONTENT>")));
-                    },
-                    ureq::Error::Transport(err) => {
-                        trace!(cfg, "Network error");
-                        eprintln!("{}", err.message().unwrap());
-                        if let Some(source) = err.source() {
-                            eprintln!("{}", source);
-                        }
-                    },
-                }
-                if attempt < cfg.client.get_retry() + 1 { println!("...Retry..."); }
-            }
-        };
-    }
-}
+use boomack::client::api::{
+    ClientRequest,
+    ClientRequestMethod,
+    ClientRequestBody,
+    build_request_url,
+};
+use super::{CliConfig, pprint_json};
 
 fn request_method_name(client_request: &ClientRequest) -> &str {
     match client_request.method {
@@ -191,9 +34,9 @@ fn set_color(buf: &mut Buffer, color: Color, intense: bool, dimmed: bool) -> IoR
     IoResult::Ok(())
 }
 
-pub fn display_request_plain(cfg: &Config, client_request: ClientRequest) -> IoResult {
+fn print_request_plain(cfg: &CliConfig, client_request: ClientRequest) -> IoResult {
     let method = request_method_name(&client_request);
-    let host_url_str = cfg.server.get_api_url();
+    let host_url_str = cfg.api.server.get_api_url();
     let host_url = Url::parse(&host_url_str).unwrap();
 
     let bw = BufferWriter::stdout(cfg.color_choice());
@@ -314,7 +157,7 @@ fn get_parent_shell() -> ParentShell {
     return ParentShell::Unknown;
 }
 
-pub fn display_request_curl(cfg: &Config, client_request: ClientRequest) -> IoResult {
+fn print_request_curl(cfg: &CliConfig, client_request: ClientRequest) -> IoResult {
     let bw = BufferWriter::stdout(cfg.color_choice());
     let mut buf = bw.buffer();
 
@@ -335,7 +178,7 @@ pub fn display_request_curl(cfg: &Config, client_request: ClientRequest) -> IoRe
         let method = request_method_name(&client_request);
         flag(&mut buf, "-X", method, Color::Blue, true)?;
     // }
-    if let Some(timeout) = cfg.client.timeout {
+    if let Some(timeout) = cfg.api.client.timeout {
         flag(&mut buf, "--connect-timeout", &timeout.to_string(), Color::White, false)?;
     }
     for (name, value) in &client_request.headers {
@@ -369,11 +212,19 @@ pub fn display_request_curl(cfg: &Config, client_request: ClientRequest) -> IoRe
             flag(&mut buf, " --data-binary", " @-", Color::Green, false)?;
         },
     }
-    let request_url = build_request_url(cfg, &client_request.route);
+    let request_url = build_request_url(&cfg.api, &client_request.route);
     set_color(&mut buf, Color::Cyan, true, false)?;
     write!(&mut buf, " {}", request_url)?;
     reset_color(&mut buf)?;
 
     bw.print(&buf)?;
     IoResult::Ok(())
+}
+
+pub fn print_request(cfg: &CliConfig, r: ClientRequest) {
+    if cfg.use_curl_syntax() {
+        print_request_curl(cfg, r);
+    } else {
+        print_request_plain(cfg, r);
+    }
 }

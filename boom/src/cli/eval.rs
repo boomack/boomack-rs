@@ -1,8 +1,11 @@
 use clap::{Args};
 use serde::{Serialize};
-use super::super::config::Config;
-use super::super::eval::{eval_text, eval_file, eval_stdin};
-use super::{source_auto_content_f};
+use boomack::client::eval::{
+    eval_text_request,
+    eval_file_request,
+    eval_stdin_request,
+};
+use super::{CliConfig, source_auto_content_f};
 
 pub struct EvalCommand<'l> {
     pub location: Option<&'l str>,
@@ -29,7 +32,7 @@ impl EvalSubCommandArguments {
     }
 }
 
-pub fn dispatch_eval_command(cfg: &Config, cmd: &EvalCommand) -> i32 {
+pub fn dispatch_eval_command(cfg: &CliConfig, cmd: &EvalCommand) -> i32 {
     let mut text_content: Option<&str> = None;
     let mut file_content: Option<&str> = None;
 
@@ -47,4 +50,16 @@ pub fn dispatch_eval_command(cfg: &Config, cmd: &EvalCommand) -> i32 {
     }
 
     return 0;
+}
+
+fn eval_text(cfg: &CliConfig, cmd: &EvalCommand, text_input: &str) {
+
+}
+
+fn eval_file(cfg: &CliConfig, cmd: &EvalCommand, file_input: &str) {
+
+}
+
+fn eval_stdin(cfg: &CliConfig, cmd: &EvalCommand) {
+
 }

@@ -7,7 +7,6 @@ use const_format::concatcp;
 use directories::BaseDirs;
 use serde::{Serialize, Deserialize};
 use yaml_rust::{YamlLoader, Yaml};
-use termcolor::ColorChoice;
 
 const DEFAULT_HOST: &str = "localhost";
 const DEFAULT_PORT: u16 = 3000;
@@ -106,10 +105,6 @@ pub struct ClientConfig {
 pub struct Config {
     pub server: ServerConfig,
     pub client: ClientConfig,
-    pub dry: Option<bool>,
-    pub curl: Option<bool>,
-    pub no_color: Option<bool>,
-    pub verbose: Option<bool>,
 }
 
 impl ServerConfig {
@@ -210,20 +205,12 @@ impl Config {
         Config {
             server: ServerConfig::new(),
             client: ClientConfig::new(),
-            dry: None,
-            curl: None,
-            no_color: None,
-            verbose: None,
         }
     }
     pub fn from_env() -> Config {
         Config {
             server: ServerConfig::from_env(),
             client: ClientConfig::from_env(),
-            dry: None,
-            curl: None,
-            no_color: None,
-            verbose: None,
         }
     }
     pub fn from_yaml(data: &Yaml) -> Config {
@@ -243,35 +230,18 @@ impl Config {
         Config {
             server: server.unwrap_or_else(ServerConfig::new),
             client: client.unwrap_or_else(ClientConfig::new),
-            dry: None,
-            curl: None,
-            no_color: None,
-            verbose: None,
         }
     }
 
-    pub fn is_dry_run(&self) -> bool { self.dry.unwrap_or(false) || self.use_curl_syntax() }
-    pub fn use_curl_syntax(&self) -> bool { self.curl.unwrap_or(false) }
-    pub fn allow_color(&self) -> bool { !self.no_color.unwrap_or(false) }
-    pub fn is_verbose(&self) -> bool { self.verbose.unwrap_or(false) }
 
     pub fn is_complete(&self) -> bool {
         return self.server.is_complete()
             && self.client.is_complete()
     }
-    pub fn color_choice(&self) -> ColorChoice {
-        if self.allow_color() && atty::is(atty::Stream::Stdout) {
-            ColorChoice::Auto
-        } else {
-            ColorChoice::Never
-        }
-    }
+
     pub fn fill_gaps_with(&mut self, other: &Config) {
         self.server.fill_gaps_with(&other.server);
         self.client.fill_gaps_with(&other.client);
-        fill_gap(&mut self.dry, &other.dry);
-        fill_gap(&mut self.curl, &other.curl);
-        fill_gap(&mut self.no_color, &other.no_color);
     }
 
     fn load_config_file(&mut self, path: &Path) -> bool {

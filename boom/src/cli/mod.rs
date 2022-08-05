@@ -1,13 +1,31 @@
 use std::path::{Path};
 use std::env::{current_dir};
 use std::net::{Ipv4Addr, Ipv6Addr};
+use std::error::Error;
 use http_types::url::{Url, Host};
 use clap::{Parser, ArgGroup, Subcommand};
-use serde::{Serialize};
+use termcolor::{ColorChoice};
 
-use super::config::Config;
-use display::{DisplayCommand, DisplaySubCommandArguments, dispatch_display_command};
-use eval::{EvalSubCommandArguments, dispatch_eval_command};
+use boomack::serde::{Serialize, Deserialize};
+
+use boomack::client::config::Config;
+use boomack::client::api::{
+    BoomackApiResult, ClientRequest, ClientRequestBody,
+    send_request, send_request_with_retry,
+    build_request_url,
+};
+use self::dry::print_request;
+use self::display::{
+    DisplayCommand,
+    DisplaySubCommandArguments,
+    dispatch_display_command,
+};
+use self::eval::{
+    EvalSubCommandArguments,
+    dispatch_eval_command,
+};
+
+#[macro_use] mod macros;
 
 fn as_url(url_str: &str) -> Option<Url> {
     match Url::parse(url_str) {
@@ -32,6 +50,13 @@ fn host_is_local(url: &Url) -> bool {
 
 fn has_local_host(url_str: &str) -> bool {
     as_url(url_str).map_or(false, |url| host_is_local(&url))
+}
+
+
+pub fn pprint_json<T>(x: &T) -> String
+    where T: serde::Serialize
+{
+    serde_json::to_string_pretty(x).unwrap()
 }
 
 #[derive(Debug, Parser, Serialize)]
@@ -173,24 +198,49 @@ pub struct CommandLineArgs {
     // ---------------------------------------
 }
 
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+pub struct CliConfig {
+    pub api: Config,
+    pub dry: bool,
+    pub curl: bool,
+    pub no_color: bool,
+    pub verbose: bool,
+}
+
+impl CliConfig {
+    pub fn is_dry_run(&self) -> bool { self.dry || self.use_curl_syntax() }
+    pub fn use_curl_syntax(&self) -> bool { self.curl }
+    pub fn allow_color(&self) -> bool { !self.no_color }
+    pub fn is_verbose(&self) -> bool { self.verbose }
+    pub fn color_choice(&self) -> ColorChoice {
+        if self.allow_color() && atty::is(atty::Stream::Stdout) {
+            ColorChoice::Auto
+        } else {
+            ColorChoice::Never
+        }
+    }
+}
+
 impl CommandLineArgs {
-    pub fn build_config(&self) -> Config {
-        let mut cfg = Config::new();
-        cfg.server.url = self.api_url.as_deref().map(String::from);
-        cfg.client.token = self.token.as_deref().map(String::from);
-        cfg.dry = Some(self.dry);
-        cfg.curl = Some(self.curl);
-        cfg.no_color = Some(self.no_color);
-        cfg.verbose = Some(self.verbose);
+    pub fn build_config(&self) -> CliConfig {
+        let mut api_cfg = Config::new();
+        api_cfg.server.url = self.api_url.as_deref().map(String::from);
+        api_cfg.client.token = self.token.as_deref().map(String::from);
+        api_cfg.fill_gaps_with(&Config::from_env());
+        if !api_cfg.is_complete() {
+            api_cfg.load_unknown_config_files(&self.config_files);
+        }
+        if !api_cfg.is_complete() {
+            api_cfg.load_known_config_files();
+        }
         // println!("ENV: {:?}", Config::from_env());
-        cfg.fill_gaps_with(&Config::from_env());
-        if !cfg.is_complete() {
-            cfg.load_unknown_config_files(&self.config_files);
+        CliConfig {
+            api: api_cfg,
+            dry: self.dry,
+            curl: self.curl,
+            no_color: self.no_color,
+            verbose: self.verbose,
         }
-        if !cfg.is_complete() {
-            cfg.load_known_config_files();
-        }
-        cfg
     }
 
     fn get_display_command(&self) -> DisplayCommand {
@@ -244,7 +294,7 @@ fn file_url(file_path: &str) -> String {
     result
 }
 
-pub fn dispatch_command(args: &CommandLineArgs, cfg: &Config) -> i32 {
+pub fn dispatch_command(args: &CommandLineArgs, cfg: &CliConfig) -> i32 {
     if let Some(command) = &args.command {
         match command {
             Commands::Display(cmd) => dispatch_display_command(cfg, &cmd.get_display_command()),
@@ -252,6 +302,20 @@ pub fn dispatch_command(args: &CommandLineArgs, cfg: &Config) -> i32 {
         }
     } else {
         dispatch_display_command(cfg, &args.get_display_command())
+    }
+}
+
+fn parse_location(location: Option<&str>) -> (Option<&str>, Option<&str>) {
+    match location {
+        Some(location) if location.contains('/') => {
+            let s = location.find('/').unwrap();
+            let panel_id = &location[..s];
+            let slot_id = &location[s+1..];
+            (if panel_id.is_empty() { None } else { Some(panel_id) },
+             if slot_id.is_empty() { None } else { Some(slot_id) })
+        },
+        Some(slot) => { (None, Some(slot)) },
+        None => { (None, None) },
     }
 }
 
@@ -282,5 +346,55 @@ fn source_auto_content_f<'t>(content: &'t Option<&str>, text: &mut Option<&'t st
     }
 }
 
+fn run_request(cfg: &CliConfig, mut client_request: ClientRequest) {
+    if cfg.is_dry_run() {
+        client_request.unset_header("User-Agent");
+        print_request(cfg, client_request);
+        return
+    }
+
+    let request_url = build_request_url(&cfg.api, &client_request.route);
+
+    trace!(cfg, "Sending request to {}", request_url);
+
+    let result: BoomackApiResult;
+    if matches!(client_request.body, ClientRequestBody::StdIn) {
+        result = send_request(&cfg.api, &client_request);
+    } else {
+        result = send_request_with_retry(&cfg.api, &client_request,
+            Some(|attempt| trace!(cfg, "Attempt {}", attempt)),
+            Some(|attempt, err: &boomack::ureq::Error| {
+                if cfg.api.client.get_retry() > 0 {
+                    eprintln!("Attempt {} failed", attempt);
+                }
+                match err {
+                    boomack::ureq::Error::Status(code, res) => {
+                        trace!(cfg, "Received HTTP response [{}] {}", res.status(), res.status_text());
+                        eprintln!("HTTP Status {}", code);
+                        eprintln!();
+                        print!("{}", res.into_string().unwrap_or(String::from("<BINARY RESPONSE CONTENT>")));
+                    },
+                    boomack::ureq::Error::Transport(err) => {
+                        trace!(cfg, "Network error");
+                        eprintln!("{}", err.message().unwrap());
+                        if let Some(source) = err.source() {
+                            eprintln!("{}", source);
+                        }
+                    },
+                }
+            }),
+            Some(|_| trace!(cfg, "...Retry...")));
+    }
+
+    match result {
+        Ok(res) => {
+            trace!(cfg, "Received HTTP response [{}] {}", res.status(), res.status_text());
+            print!("{}", res.into_string().unwrap_or(String::from("<BINARY RESPONSE CONTENT>")));
+        },
+        _ => {},
+    };
+}
+
+pub mod dry;
 pub mod display;
 pub mod eval;
