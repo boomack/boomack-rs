@@ -371,25 +371,29 @@ pub fn dispatch_command(args: &CommandLineArgs, cfg: &Config) -> i32 {
     }
 }
 
+fn source_auto_content_uf<'t>(content: &'t Option<&str>, text: &mut Option<&'t str>, url: &mut Option<&'t str>, filename: &mut Option<&'t str>) {
+    if let Some(content) = content.as_deref() {
+        // check in order of effort
+        if is_http_url(content) {
+            *url = Some(content);
+        } else {
+            let file_path = Path::new(&content);
+            if file_path.is_file() {
+                *filename = Some(content);
+            } else {
+                *text = Some(content);
+            }
+        }
+    }
+}
+
 pub fn dispatch_display_command(cfg: &Config, cmd: &DisplayCommand) -> i32 {
     let mut text_arg: Option<&str> = cmd.text_input.as_deref();
     let mut url_arg: Option<&str> = cmd.url_input.as_deref();
     let mut file_arg: Option<&str> = cmd.file_input.as_deref();
 
     if text_arg.is_none() && url_arg.is_none() && file_arg.is_none() {
-        if let Some(auto_content) = cmd.auto_content.as_deref() {
-            // check in order of effort
-            if is_http_url(auto_content) {
-                url_arg = Some(auto_content);
-            } else {
-                let file_path = Path::new(&auto_content);
-                if file_path.is_file() {
-                    file_arg = Some(auto_content);
-                } else {
-                    text_arg = Some(auto_content);
-                }
-            }
-        }
+        source_auto_content_uf(&cmd.auto_content, &mut text_arg, &mut url_arg, &mut file_arg);
     }
 
     let mut stdin_consumed = false;
