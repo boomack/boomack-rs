@@ -18,10 +18,12 @@ panic = "abort" # do not show stack trace, using debug symbols
 
 [dependencies]
 boomack = { path = "lib" }
+regex = "1"
 clap = { version = "3", features = ["derive", "unicode", "wrap_help"] }
 sysinfo = "0.25"
 termcolor = "1"
 atty = "*"
 serde = { version = "*", features = ["derive"] }
 serde_json = "*"
+yaml-rust = "*"
 http-types = { version = "*" }

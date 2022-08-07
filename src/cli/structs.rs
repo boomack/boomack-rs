@@ -3,78 +3,11 @@ use std::path::{Path};
 use std::fs::{read_to_string};
 use yaml_rust::{YamlLoader, Yaml, ScanError};
 use regex::{Regex};
-
-type JVal = serde_json::Value;
-type JMap<T> = serde_json::Map<String, T>;
-
-pub type JsonMap = JMap<JVal>;
-
-pub fn set_json_value(map: &mut JsonMap, key: &str, value: JVal)
-{
-    map.insert(String::from(key), value);
-}
-
-pub fn set_json_str_value(map: &mut JsonMap, key: &str, value: &str)
-{
-    set_json_value(map, key, JVal::String(String::from(value)));
-}
-
-pub fn set_json_bool_value(map: &mut JsonMap, key: &str, value: bool)
-{
-    set_json_value(map, key, JVal::Bool(value));
-}
-
-fn f64_to_json(v: f64) -> Option<JVal> {
-    serde_json::Number::from_f64(v).map(JVal::Number)
-}
-
-fn i64_to_json(v: i64) -> Option<JVal> {
-    f64_to_json(v as f64)
-}
-
-fn f64_str_to_json(v: &str) -> Option<JVal> {
-    v.parse::<f64>().ok().and_then(f64_to_json)
-}
-
-// fn i64_str_to_json(v: &str) -> Option<JVal> {
-//     v.parse::<i64>().ok().and_then(i64_to_json)
-// }
-
-// pub fn set_json_num_value(map: &mut JsonMap, key: &str, value: f64) {
-//     set_json_value(map, key, match serde_json::Number::from_f64(value) {
-//         Some(n) => JVal::Number(n),
-//         None => JVal::Null,
-//     });
-// }
-
-pub fn set_json_obj_value(map: &mut JsonMap, key: &str, value: JsonMap) {
-    set_json_value(map, key, JVal::Object(value));
-}
-
-pub fn set_json_arr_value(map: &mut JsonMap, key: &str, value: Vec<JVal>) {
-    set_json_value(map, key, JVal::Array(value));
-}
-
-pub fn set_json_str_arr_value<I>(map: &mut JsonMap, key: &str, value: I)
-    where I: IntoIterator, I::Item: AsRef<str>
-{
-    set_json_arr_value(map, key,
-        value.into_iter().map(|x| JVal::String(String::from(x.as_ref()))).collect());
-}
+use boomack::client::json::*;
 
 const KEY_VALUE_PAIR_PATTERN: &str = r"^([a-zA-Z0-9_-]+)\s*=\s*(.+)$";
-
-fn key_value_pair(s: &str) -> Option<(String, JVal)>
-{
-    let p = Regex::new(KEY_VALUE_PAIR_PATTERN).unwrap();
-    match p.captures(s) {
-        Some(caps) => Some((
-            String::from(&caps[1]),
-            value_to_json_value(&caps[2])
-        )),
-        None => None
-    }
-}
+const STDIN_INDICATOR: &str = "STDIN";
+const MAX_FILEPATH_LENGTH: usize = 1023;
 
 fn value_to_json_value(v: &str) -> JVal {
     // TODO recognize quotes around a string
@@ -86,6 +19,18 @@ fn value_to_json_value(v: &str) -> JVal {
         "true" | "on" | "yes" => JVal::Bool(true),
         "false" | "off" | "no" => JVal::Bool(false),
         _ => f64_str_to_json(v).unwrap_or(JVal::String(String::from(v)))
+    }
+}
+
+fn key_value_pair(s: &str) -> Option<(String, JVal)>
+{
+    let p = Regex::new(KEY_VALUE_PAIR_PATTERN).unwrap();
+    match p.captures(s) {
+        Some(caps) => Some((
+            String::from(&caps[1]),
+            value_to_json_value(&caps[2])
+        )),
+        None => None
     }
 }
 
@@ -101,13 +46,9 @@ pub fn parse_kvp_lines(s: &str) -> JsonMap {
     result
 }
 
-const STDIN_INDICATOR: &str = "STDIN";
-
 fn is_stdin_indicator(s: &str) -> bool {
     s.len() == STDIN_INDICATOR.len() && s.to_ascii_uppercase() == STDIN_INDICATOR
 }
-
-const MAX_FILEPATH_LENGTH: usize = 1023;
 
 fn yaml_to_json(yaml: Yaml) -> Option<JsonMap> {
     fn y2j(y: Yaml) -> JVal {
@@ -155,17 +96,21 @@ pub fn parse_structure<F>(s: &str,
     if s.len() == 0 { return JsonMap::new(); }
 
     let mut ext_input: Option<String> = None;
-    if allow_stdin && !*stdin_consumed && is_stdin_indicator(s) {
-        let mut stdin_str = String::new();
-        match stdin().read_to_string(&mut stdin_str) {
-            Err(err) => {
-                eprintln!("{:?}", err);
-                panic!("Failed to read from STDIN");
-            },
-            _ => {
-                ext_input = Some(stdin_str);
-                *stdin_consumed = true;
+    if allow_stdin && is_stdin_indicator(s) {
+        if !*stdin_consumed {
+            let mut stdin_str = String::new();
+            match stdin().read_to_string(&mut stdin_str) {
+                Err(err) => {
+                    eprintln!("{:?}", err);
+                    panic!("Failed to read from STDIN");
+                },
+                _ => {
+                    ext_input = Some(stdin_str);
+                    *stdin_consumed = true;
+                }
             }
+        } else {
+            panic!("Can not read options from STDIN, because STDIN was already consumed!")
         }
     } else if s.len() <= MAX_FILEPATH_LENGTH {
         let path = Path::new(s);

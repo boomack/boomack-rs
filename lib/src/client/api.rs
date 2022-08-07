@@ -6,7 +6,7 @@ use std::io::stdin;
 use ureq::{Agent, AgentBuilder};
 pub use ureq::{Response, Error};
 use super::config::Config;
-use super::structs::{JsonMap};
+use super::json::{JsonMap};
 
 pub fn build_request_url(cfg: &Config, route: &str) -> String {
     let mut url = cfg.server.get_api_url();

@@ -52,13 +52,6 @@ fn has_local_host(url_str: &str) -> bool {
     as_url(url_str).map_or(false, |url| host_is_local(&url))
 }
 
-
-pub fn pprint_json<T>(x: &T) -> String
-    where T: serde::Serialize
-{
-    serde_json::to_string_pretty(x).unwrap()
-}
-
 #[derive(Debug, Parser, Serialize)]
 #[clap(author, version, about)]
 #[clap(propagate_version = true)]
@@ -398,6 +391,7 @@ fn run_request(cfg: &CliConfig, mut client_request: ClientRequest) {
     }
 }
 
-pub mod dry;
-pub mod display;
-pub mod eval;
+mod structs;
+mod dry;
+mod display;
+mod eval;

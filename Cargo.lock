@@ -250,10 +250,12 @@ dependencies = [
  "boomack",
  "clap",
  "http-types",
+ "regex",
  "serde",
  "serde_json",
  "sysinfo",
  "termcolor",
+ "yaml-rust",
 ]
 
 [[package]]
@@ -264,7 +266,6 @@ dependencies = [
  "const_format",
  "directories",
  "http-types",
- "regex",
  "serde",
  "serde_json",
  "ureq",

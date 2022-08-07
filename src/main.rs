@@ -1,7 +1,7 @@
 use std::process::exit;
+use boomack::client::json::pprint_json;
 use crate::cli::{
     parse_cli_args,
-    pprint_json,
     dispatch_command,
 };
 

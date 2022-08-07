@@ -1,4 +1,4 @@
-pub mod structs;
+pub mod json;
 pub mod config;
 pub mod api;
 pub mod display;

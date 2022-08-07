@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 use super::config::{Config};
-use super::structs::*;
+use super::json::*;
 use super::api::*;
 
 pub struct EvalParameters<'l> {

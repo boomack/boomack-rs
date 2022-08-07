@@ -2,13 +2,14 @@ use std::io::Write;
 use sysinfo::{SystemExt, ProcessExt};
 use termcolor::{Buffer, BufferWriter, WriteColor, ColorSpec, Color};
 use http_types::Url;
+use boomack::client::json::pprint_json;
 use boomack::client::api::{
     ClientRequest,
     ClientRequestMethod,
     ClientRequestBody,
     build_request_url,
 };
-use super::{CliConfig, pprint_json};
+use super::{CliConfig};
 
 fn request_method_name(client_request: &ClientRequest) -> &str {
     match client_request.method {

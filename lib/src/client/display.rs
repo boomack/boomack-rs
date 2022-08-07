@@ -1,5 +1,5 @@
 use std::path::PathBuf;
-use super::structs::*;
+use super::json::*;
 use super::config::{Config};
 use super::api::*;
 

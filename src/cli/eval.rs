@@ -1,15 +1,24 @@
 use clap::{Args};
 use serde::{Serialize};
 use boomack::client::eval::{
+    EvalParameters,
     eval_text_request,
     eval_file_request,
     eval_stdin_request,
 };
-use super::{CliConfig, source_auto_content_f};
+use super::{CliConfig, source_auto_content_f, run_request};
 
 pub struct EvalCommand<'l> {
     pub location: Option<&'l str>,
     pub code: Option<&'l str>,
+}
+
+impl<'l> EvalCommand<'l> {
+    pub fn to_parameters(&self) -> EvalParameters<'l> {
+        EvalParameters {
+            panel: self.location,
+        }
+    }
 }
 
 #[derive(Debug, Args, Serialize)]
@@ -38,28 +47,19 @@ pub fn dispatch_eval_command(cfg: &CliConfig, cmd: &EvalCommand) -> i32 {
 
     source_auto_content_f(&cmd.code, &mut text_content, &mut file_content);
 
-    if let Some(text_input) = text_content {
+    let params = cmd.to_parameters();
+    let request = if let Some(text_input) = text_content {
         trace!(cfg, "JavaScript from text string");
-        eval_text(cfg, cmd, text_input);
+        eval_text_request(&cfg.api, &params, text_input)
     } else if let Some(file_input) = file_content {
         trace!(cfg, "JavaScript form file: {}", file_input);
-        eval_file(cfg, cmd, file_input);
+        eval_file_request(&cfg.api, &params, file_input)
     } else {
         trace!(cfg, "Trying to read JavaScript from STDIN");
-        eval_stdin(cfg, cmd);
-    }
+        eval_stdin_request(&cfg.api, &params)
+    };
+
+    run_request(cfg, request);
 
     return 0;
-}
-
-fn eval_text(cfg: &CliConfig, cmd: &EvalCommand, text_input: &str) {
-
-}
-
-fn eval_file(cfg: &CliConfig, cmd: &EvalCommand, file_input: &str) {
-
-}
-
-fn eval_stdin(cfg: &CliConfig, cmd: &EvalCommand) {
-
 }
