@@ -1,7 +1,7 @@
 use std::io::Write;
-use http_types::Url;
 use sysinfo::{SystemExt, ProcessExt};
 use termcolor::{Buffer, BufferWriter, WriteColor, ColorSpec, Color};
+use http_types::Url;
 use boomack::client::api::{
     ClientRequest,
     ClientRequestMethod,
@@ -221,10 +221,10 @@ fn print_request_curl(cfg: &CliConfig, client_request: ClientRequest) -> IoResul
     IoResult::Ok(())
 }
 
-pub fn print_request(cfg: &CliConfig, r: ClientRequest) {
+pub fn print_request(cfg: &CliConfig, r: ClientRequest) ->IoResult {
     if cfg.use_curl_syntax() {
-        print_request_curl(cfg, r);
+        print_request_curl(cfg, r)
     } else {
-        print_request_plain(cfg, r);
+        print_request_plain(cfg, r)
     }
 }

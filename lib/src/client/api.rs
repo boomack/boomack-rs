@@ -3,11 +3,10 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::fs::File;
 use std::io::stdin;
-use ureq::{Agent, AgentBuilder, Response, Error};
+use ureq::{Agent, AgentBuilder};
+pub use ureq::{Response, Error};
 use super::config::Config;
 use super::structs::{JsonMap};
-
-pub type BoomackApiResult = Result<Response, Error>;
 
 pub fn build_request_url(cfg: &Config, route: &str) -> String {
     let mut url = cfg.server.get_api_url();
@@ -95,7 +94,7 @@ pub fn prep_request(cfg: &Config, client_request:  &mut ClientRequest) {
     client_request.set_header("Accept", cfg.client.get_format());
 }
 
-pub fn send_request(cfg: &Config, client_request: &ClientRequest) -> BoomackApiResult {
+pub fn send_request(cfg: &Config, client_request: &ClientRequest) -> Result<Response, Error> {
     let request_url = build_request_url(cfg, &client_request.route);
 
     let agent = init_agent(cfg);
@@ -125,19 +124,18 @@ pub fn send_request_with_retry<FnAttempt, FnFailure, FnRetry>(
     attempt_cb: Option<FnAttempt>,
     failure_cb: Option<FnFailure>,
     retry_cb: Option<FnRetry>)
-    -> BoomackApiResult
+    -> Option<Response>
     where
         FnAttempt: Fn(u32),
-        FnFailure: Fn(u32, &Error),
+        FnFailure: Fn(u32, Error),
         FnRetry: Fn(u32)
 {
-    let mut result = Response::new(0, "no attempt", "");
     for attempt in 1..=(cfg.client.get_retry() + 1) {
         if let Some(attempt_cb) = &attempt_cb { attempt_cb(attempt); }
-        result = send_request(cfg, &client_request);
-        match &result {
-            Ok(_) => {
-                break;
+        let result = send_request(cfg, &client_request);
+        match result {
+            Ok(response) => {
+                return Some(response);
             },
             Err(error) => {
                 if let Some(failure_cb) = &failure_cb { failure_cb(attempt, error); }
@@ -152,5 +150,5 @@ pub fn send_request_with_retry<FnAttempt, FnFailure, FnRetry>(
             }
         }
     }
-    result
+    None
 }

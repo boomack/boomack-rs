@@ -2,15 +2,15 @@ use std::path::{Path};
 use std::env::{current_dir};
 use std::net::{Ipv4Addr, Ipv6Addr};
 use std::error::Error;
-use http_types::url::{Url, Host};
 use clap::{Parser, ArgGroup, Subcommand};
 use termcolor::{ColorChoice};
-
-use boomack::serde::{Serialize, Deserialize};
-
+use http_types::url::{Url, Host};
+use serde::{Serialize, Deserialize};
 use boomack::client::config::Config;
 use boomack::client::api::{
-    BoomackApiResult, ClientRequest, ClientRequestBody,
+    Response as ApiResponse,
+    Error as ApiError,
+    ClientRequest, ClientRequestBody,
     send_request, send_request_with_retry,
     build_request_url,
 };
@@ -349,50 +349,53 @@ fn source_auto_content_f<'t>(content: &'t Option<&str>, text: &mut Option<&'t st
 fn run_request(cfg: &CliConfig, mut client_request: ClientRequest) {
     if cfg.is_dry_run() {
         client_request.unset_header("User-Agent");
-        print_request(cfg, client_request);
+        print_request(cfg, client_request).unwrap();
         return
     }
 
     let request_url = build_request_url(&cfg.api, &client_request.route);
-
     trace!(cfg, "Sending request to {}", request_url);
 
-    let result: BoomackApiResult;
-    if matches!(client_request.body, ClientRequestBody::StdIn) {
-        result = send_request(&cfg.api, &client_request);
-    } else {
-        result = send_request_with_retry(&cfg.api, &client_request,
-            Some(|attempt| trace!(cfg, "Attempt {}", attempt)),
-            Some(|attempt, err: &boomack::ureq::Error| {
-                if cfg.api.client.get_retry() > 0 {
-                    eprintln!("Attempt {} failed", attempt);
-                }
-                match err {
-                    boomack::ureq::Error::Status(code, res) => {
-                        trace!(cfg, "Received HTTP response [{}] {}", res.status(), res.status_text());
-                        eprintln!("HTTP Status {}", code);
-                        eprintln!();
-                        print!("{}", res.into_string().unwrap_or(String::from("<BINARY RESPONSE CONTENT>")));
-                    },
-                    boomack::ureq::Error::Transport(err) => {
-                        trace!(cfg, "Network error");
-                        eprintln!("{}", err.message().unwrap());
-                        if let Some(source) = err.source() {
-                            eprintln!("{}", source);
-                        }
-                    },
-                }
-            }),
-            Some(|_| trace!(cfg, "...Retry...")));
-    }
-
-    match result {
-        Ok(res) => {
-            trace!(cfg, "Received HTTP response [{}] {}", res.status(), res.status_text());
-            print!("{}", res.into_string().unwrap_or(String::from("<BINARY RESPONSE CONTENT>")));
-        },
-        _ => {},
+    let attempt_handler = |attempt| trace!(cfg, "Attempt {}", attempt);
+    let retry_handler = |_| trace!(cfg, "...Retry...");
+    let result_handler = |res: ApiResponse| {
+        trace!(cfg, "Received HTTP response [{}] {}", res.status(), res.status_text());
+        print!("{}", res.into_string().unwrap_or(String::from("<BINARY RESPONSE CONTENT>")));
     };
+    let error_handler = |attempt, err: ApiError| {
+        if cfg.api.client.get_retry() > 0 {
+            eprintln!("Attempt {} failed", attempt);
+        }
+        match err {
+            ApiError::Status(code, res) => {
+                trace!(cfg, "Received HTTP response [{}] {}", res.status(), res.status_text());
+                eprintln!("HTTP Status {}", code);
+                eprintln!();
+                print!("{}", res.into_string().unwrap_or(String::from("<BINARY RESPONSE CONTENT>")));
+            },
+            ApiError::Transport(err) => {
+                trace!(cfg, "Network error");
+                eprintln!("{}", err.message().unwrap());
+                if let Some(source) = err.source() {
+                    eprintln!("{}", source);
+                }
+            },
+        }
+    };
+
+    if matches!(client_request.body, ClientRequestBody::StdIn) {
+        match send_request(&cfg.api, &client_request) {
+            Err(err) => error_handler(1, err),
+            Ok(res) => result_handler(res),
+        }
+    } else {
+        match send_request_with_retry(&cfg.api, &client_request,
+            Some(attempt_handler), Some(error_handler), Some(retry_handler))
+        {
+            Some(res) => result_handler(res),
+            None => { },
+        }
+    }
 }
 
 pub mod dry;

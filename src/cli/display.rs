@@ -1,6 +1,6 @@
+use std::path::Path;
 use clap::{Args, ArgGroup};
 use serde::{Serialize};
-use std::path::Path;
 use http_types::url::Url;
 use http_types::mime::Mime;
 use http_types::headers::{HeaderValues, ToHeaderValues};
@@ -142,58 +142,6 @@ impl DisplaySubCommandArguments {
     }
 }
 
-pub fn dispatch_display_command(cfg: &CliConfig, cmd: &DisplayCommand) -> i32 {
-    let mut text_arg: Option<&str> = cmd.text_input.as_deref();
-    let mut url_arg: Option<&str> = cmd.url_input.as_deref();
-    let mut file_arg: Option<&str> = cmd.file_input.as_deref();
-
-    if text_arg.is_none() && url_arg.is_none() && file_arg.is_none() {
-        source_auto_content_uf(&cmd.auto_content, &mut text_arg, &mut url_arg, &mut file_arg);
-    }
-
-    let mut stdin_consumed = false;
-    let options: JsonMap;
-    {
-        let option_layers = cmd.options.clone().into_iter()
-            .map(|o| parse_structure(&o, true, &mut stdin_consumed, Some(parse_kvp_lines)));
-        options = merge_layers(option_layers);
-    }
-
-    if cfg.is_verbose() {
-        trace!(cfg, "DISPLAY OPTIONS: {}", pprint_json(&options));
-    }
-
-    // TODO !!!detect content type!!!
-    let params = display_params_from_command(cmd, options, Some("text/plain"));
-
-    let request = if let Some(text_input) = text_arg {
-        trace!(cfg, "Text request");
-        display_text_request(&cfg.api, &params, text_input)
-    } else if let Some(file_input) = file_arg {
-        if !cmd.no_file_url && has_local_host(&cfg.api.server.get_api_url()) {
-            let file_url = file_url(file_input);
-            trace!(cfg, "File request as file URL: {}", file_url);
-            display_url_request(&cfg.api, &params, &file_url)
-        } else {
-            trace!(cfg, "File request as stream: {}", file_input);
-            display_file_request(&cfg.api, &params, file_input)
-        }
-    } else if let Some(url_input) = url_arg {
-        trace!(cfg, "URL request: {}", url_input);
-        display_url_request(&cfg.api, &params, url_input)
-    } else {
-        trace!(cfg, "Trying to read from STDIN");
-        if stdin_consumed {
-            panic!("Can not read display content from STDIN, because STDIN was already consumed for an option");
-        }
-        display_stdin_request(&cfg.api, &params)
-    };
-
-    run_request(cfg, request);
-
-    return 0;
-}
-
 fn mime_from_extension(ext: &str) -> Option<Mime> {
     let ext_low = ext.to_lowercase();
     match ext_low.as_ref() {
@@ -233,49 +181,34 @@ fn derive_content_type_from_filename(filename: &str) -> Option<String> {
         .map(|mime| String::from(HeaderValues::from_iter(mime.to_header_values().unwrap()).as_str()))
 }
 
-pub struct KnownDisplayOptions<'l> {
-    pub cache: Option<&'l str>,
-    pub embed: bool,
-    pub extend: Option<&'l str>,
-    pub debug: bool,
-}
-
-impl<'l> KnownDisplayOptions<'l> {
-    pub fn from_command(cmd: &'l DisplayCommand) -> KnownDisplayOptions<'l> {
-        let mut result = KnownDisplayOptions {
-            cache: cmd.cache,
-            embed: cmd.embed,
-            extend: None,
-            debug: cmd.debug,
-        };
-        if let Some(extend) = &cmd.extend {
-            result.extend = Some(extend);
-        } else if cmd.append {
-            result.extend = Some("end");
-        } else if cmd.prepend {
-            result.extend = Some("start");
-        }
-        result
+fn apply_known_display_options_from_command<'l>(cmd: &'l DisplayCommand, options: &'l mut JsonMap) {
+    if let Some(cache) = cmd.cache {
+        set_json_str_value(options, "cache", cache);
     }
-    pub fn apply(&self, options: &mut JsonMap) {
-        if let Some(cache) = self.cache {
-            set_json_str_value(options, "cache", cache);
-        }
-        if self.embed {
-            set_json_bool_value(options, "embed", true);
-        }
-        if let Some(extend) = self.extend {
-            set_json_str_value(options, "extend", extend);
-        }
-        if self.debug {
-            set_json_bool_value(options, "debug", true);
-        }
+    if cmd.embed {
+        set_json_bool_value(options, "embed", true);
+    }
+
+    let extend = if let Some(extend) = cmd.extend {
+        Some(extend)
+    } else if cmd.append {
+        Some("end")
+    } else if cmd.prepend {
+        Some("start")
+    } else {
+        None
+    };
+    if let Some(extend) = extend {
+        set_json_str_value(options, "extend", extend);
+    }
+
+    if cmd.debug {
+        set_json_bool_value(options, "debug", true);
     }
 }
 
-fn display_params_from_command<'l>(cmd: &'l DisplayCommand, mut options: JsonMap, default_content_type: Option<&'l str>) -> DisplayParameters<'l> {
+fn display_params_from_command<'l>(cmd: &'l DisplayCommand, options: JsonMap, default_content_type: Option<&'l str>) -> DisplayParameters<'l> {
     let (panel, slot) = parse_location(cmd.location.as_deref());
-    KnownDisplayOptions::from_command(cmd).apply(&mut options);
     DisplayParameters {
         panel,
         slot,
@@ -285,29 +218,85 @@ fn display_params_from_command<'l>(cmd: &'l DisplayCommand, mut options: JsonMap
     }
 }
 
-/*
-    let derived_content_type: Option<String>;
-    let default_content_type = if matches!(cmd.content_type, Some(_)) {
-        None
-    } else {
-        derived_content_type = derive_content_type_from_url(url);
-        if let Some(mime) = &derived_content_type {
-            trace!(cfg, "MIME type from file extension in URL path: {}", mime);
+fn content_type_for_url(cfg: &CliConfig, cmd: &DisplayCommand, url: &str) -> Option<String> {
+    match cmd.content_type {
+        Some(content_type) => Some(content_type.into()),
+        None => {
+            let content_type = derive_content_type_from_url(url);
+            if let Some(mime) = &content_type {
+                trace!(cfg, "MIME type from file extension in URL path: {}", mime);
+            }
+            content_type
+        },
+    }
+}
+
+fn content_type_for_filename(cfg: &CliConfig, cmd: &DisplayCommand, filename: &str) -> Option<String> {
+    match cmd.content_type {
+        Some(content_type) => Some(content_type.into()),
+        None => {
+            let content_type = derive_content_type_from_filename(filename);
+            if let Some(mime) = &content_type {
+                trace!(cfg, "MIME type from file extension: {}", mime);
+            }
+            content_type
         }
-        derived_content_type.as_deref()
+    }
+}
+
+pub fn dispatch_display_command(cfg: &CliConfig, cmd: &DisplayCommand) -> i32 {
+    let mut text_arg: Option<&str> = cmd.text_input.as_deref();
+    let mut url_arg: Option<&str> = cmd.url_input.as_deref();
+    let mut file_arg: Option<&str> = cmd.file_input.as_deref();
+
+    if text_arg.is_none() && url_arg.is_none() && file_arg.is_none() {
+        source_auto_content_uf(&cmd.auto_content, &mut text_arg, &mut url_arg, &mut file_arg);
+    }
+
+    let mut stdin_consumed = false;
+    let mut options: JsonMap;
+    {
+        let option_layers = cmd.options.clone().into_iter()
+            .map(|o| parse_structure(&o, true, &mut stdin_consumed, Some(parse_kvp_lines)));
+        options = merge_layers(option_layers);
+    }
+
+    apply_known_display_options_from_command(cmd, &mut options);
+
+    if cfg.is_verbose() {
+        trace!(cfg, "DISPLAY OPTIONS: {}", pprint_json(&options));
+    }
+
+    let request = if let Some(text_input) = text_arg {
+        let params = display_params_from_command(cmd, options, Some("text/plain"));
+        trace!(cfg, "Text request");
+        display_text_request(&cfg.api, &params, text_input)
+    } else if let Some(file_input) = file_arg {
+        let content_type = content_type_for_filename(cfg, cmd, file_input);
+        let params = display_params_from_command(cmd, options, content_type.as_deref());
+        if !cmd.no_file_url && has_local_host(&cfg.api.server.get_api_url()) {
+            let file_url = file_url(file_input);
+            trace!(cfg, "File request as file URL: {}", file_url);
+            display_url_request(&cfg.api, &params, &file_url)
+        } else {
+            trace!(cfg, "File request as stream: {}", file_input);
+            display_file_request(&cfg.api, &params, file_input)
+        }
+    } else if let Some(url_input) = url_arg {
+        let content_type = content_type_for_url(cfg, cmd, url_input);
+        let params = display_params_from_command(cmd, options, content_type.as_deref());
+        trace!(cfg, "URL request: {}", url_input);
+        display_url_request(&cfg.api, &params, url_input)
+    } else {
+        let params = display_params_from_command(cmd, options, Some("application/octet-stream"));
+        trace!(cfg, "Trying to read from STDIN");
+        if stdin_consumed {
+            panic!("Can not read display content from STDIN, because STDIN was already consumed for an option");
+        }
+        display_stdin_request(&cfg.api, &params)
     };
 
-*/
+    run_request(cfg, request);
 
-/*
-    let derived_content_type: Option<String>;
-    let default_content_type = if matches!(cmd.content_type, Some(_)) {
-        None
-    } else {
-        derived_content_type = derive_content_type_from_filename(filename);
-        if let Some(mime) = &derived_content_type {
-            trace!(cfg, "MIME type from file extension: {}", mime);
-        }
-        derived_content_type.as_deref()
-    };
-*/
+    return 0;
+}
