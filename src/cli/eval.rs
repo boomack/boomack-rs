@@ -8,19 +8,6 @@ use boomack::client::eval::{
 };
 use super::{CliConfig, source_auto_content_f, run_request};
 
-pub struct EvalCommand<'l> {
-    pub location: Option<&'l str>,
-    pub code: Option<&'l str>,
-}
-
-impl<'l> EvalCommand<'l> {
-    pub fn to_parameters(&self) -> EvalParameters<'l> {
-        EvalParameters {
-            panel: self.location,
-        }
-    }
-}
-
 #[derive(Debug, Args, Serialize)]
 pub struct EvalSubCommandArguments {
 
@@ -32,22 +19,22 @@ pub struct EvalSubCommandArguments {
     pub code: Option<String>,
 }
 
-impl EvalSubCommandArguments {
-    pub fn get_eval_command(&self) -> EvalCommand {
-        EvalCommand {
-            location: self.location.as_deref(),
-            code: self.code.as_deref(),
+impl<'l> EvalSubCommandArguments {
+    pub fn to_parameters(&'l self) -> EvalParameters<'l> {
+        EvalParameters {
+            panel: self.location.as_deref(),
         }
     }
 }
 
-pub fn dispatch_eval_command(cfg: &CliConfig, cmd: &EvalCommand) -> i32 {
+pub fn dispatch_eval_command(cfg: &CliConfig, args: &EvalSubCommandArguments) -> i32 {
     let mut text_content: Option<&str> = None;
     let mut file_content: Option<&str> = None;
 
-    source_auto_content_f(&cmd.code, &mut text_content, &mut file_content);
+    let code = args.code.as_deref();
+    source_auto_content_f(code, &mut text_content, &mut file_content);
 
-    let params = cmd.to_parameters();
+    let params = args.to_parameters();
     let request = if let Some(text_input) = text_content {
         trace!(cfg, "JavaScript from text string");
         eval_text_request(&cfg.api, &params, text_input)

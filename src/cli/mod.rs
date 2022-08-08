@@ -290,8 +290,8 @@ fn file_url(file_path: &str) -> String {
 pub fn dispatch_command(args: &CommandLineArgs, cfg: &CliConfig) -> i32 {
     if let Some(command) = &args.command {
         match command {
-            Commands::Display(cmd) => dispatch_display_command(cfg, &cmd.get_display_command()),
-            Commands::Eval(cmd) => dispatch_eval_command(cfg, &cmd.get_eval_command()),
+            Commands::Display(sub_args) => dispatch_display_command(cfg, &sub_args.get_display_command()),
+            Commands::Eval(sub_args) => dispatch_eval_command(cfg, &sub_args),
         }
     } else {
         dispatch_display_command(cfg, &args.get_display_command())
@@ -312,8 +312,8 @@ fn parse_location(location: Option<&str>) -> (Option<&str>, Option<&str>) {
     }
 }
 
-fn source_auto_content_uf<'t>(content: &'t Option<&str>, text: &mut Option<&'t str>, url: &mut Option<&'t str>, filename: &mut Option<&'t str>) {
-    if let Some(content) = content.as_deref() {
+fn source_auto_content_uf<'t>(content: Option<&'t str>, text: &mut Option<&'t str>, url: &mut Option<&'t str>, filename: &mut Option<&'t str>) {
+    if let Some(content) = content {
         // check in order of effort
         if is_http_url(content) {
             *url = Some(content);
@@ -328,8 +328,8 @@ fn source_auto_content_uf<'t>(content: &'t Option<&str>, text: &mut Option<&'t s
     }
 }
 
-fn source_auto_content_f<'t>(content: &'t Option<&str>, text: &mut Option<&'t str>, filename: &mut Option<&'t str>) {
-    if let Some(content) = content.as_deref() {
+fn source_auto_content_f<'t>(content: Option<&'t str>, text: &mut Option<&'t str>, filename: &mut Option<&'t str>) {
+    if let Some(content) = content {
         let file_path = Path::new(&content);
         if file_path.is_file() {
             *filename = Some(content);

@@ -21,77 +21,6 @@ use super::{
     run_request,
 };
 
-pub struct DisplayCommand<'l> {
-    pub location: Option<&'l str>,
-    pub auto_content: Option<&'l str>,
-    pub text_input: Option<&'l str>,
-    pub url_input: Option<&'l str>,
-    pub file_input: Option<&'l str>,
-    pub no_file_url: bool,
-    pub content_type: Option<&'l str>,
-    pub extend: Option<&'l str>,
-    pub prepend: bool,
-    pub append: bool,
-    pub cache: Option<&'l str>,
-    pub embed : bool,
-    pub presets: Vec<&'l str>,
-    pub options: Vec<&'l str>,
-    // pub raw: bool,
-    pub debug: bool,
-}
-
-impl<'l> DisplayCommand<'l> {
-
-    fn parse_options(&self, stdin_consumed: &mut bool) -> JsonMap {
-        let option_layers = self.options.clone().into_iter()
-            .map(|o| parse_structure(&o, true, stdin_consumed, Some(parse_kvp_lines)));
-        merge_layers(option_layers)
-    }
-
-    fn apply_known_options(&self, options: &mut JsonMap) {
-        if let Some(cache) = self.cache {
-            set_json_str_value(options, "cache", cache);
-        }
-        if self.embed {
-            set_json_bool_value(options, "embed", true);
-        }
-
-        let extend = if let Some(extend) = self.extend {
-            Some(extend)
-        } else if self.append {
-            Some("end")
-        } else if self.prepend {
-            Some("start")
-        } else {
-            None
-        };
-        if let Some(extend) = extend {
-            set_json_str_value(options, "extend", extend);
-        }
-
-        if self.debug {
-            set_json_bool_value(options, "debug", true);
-        }
-    }
-
-    pub fn build_options(&self, stdin_consumed: &mut bool) -> JsonMap {
-        let mut options = self.parse_options(stdin_consumed);
-        self.apply_known_options(&mut options);
-        options
-    }
-
-    pub fn to_parameters(&'l self, options: JsonMap, default_content_type: Option<&'l str>) -> DisplayParameters<'l> {
-        let (panel, slot) = parse_location(self.location.as_deref());
-        DisplayParameters {
-            panel,
-            slot,
-            content_type: self.content_type.or(default_content_type),
-            presets: self.presets.clone(),
-            options,
-        }
-    }
-}
-
 #[derive(Debug, Args, Serialize)]
 #[clap(group(ArgGroup::new("input").args(&["text-input", "url-input", "file-input"])))]
 pub struct DisplaySubCommandArguments {
@@ -194,6 +123,77 @@ impl DisplaySubCommandArguments {
     }
 }
 
+pub struct DisplayCommand<'l> {
+    pub location: Option<&'l str>,
+    pub auto_content: Option<&'l str>,
+    pub text_input: Option<&'l str>,
+    pub url_input: Option<&'l str>,
+    pub file_input: Option<&'l str>,
+    pub no_file_url: bool,
+    pub content_type: Option<&'l str>,
+    pub extend: Option<&'l str>,
+    pub prepend: bool,
+    pub append: bool,
+    pub cache: Option<&'l str>,
+    pub embed : bool,
+    pub presets: Vec<&'l str>,
+    pub options: Vec<&'l str>,
+    // pub raw: bool,
+    pub debug: bool,
+}
+
+impl<'l> DisplayCommand<'l> {
+
+    fn parse_options(&self, stdin_consumed: &mut bool) -> JsonMap {
+        let option_layers = self.options.clone().into_iter()
+            .map(|o| parse_structure(&o, true, stdin_consumed, Some(parse_kvp_lines)));
+        merge_layers(option_layers)
+    }
+
+    fn apply_known_options(&self, options: &mut JsonMap) {
+        if let Some(cache) = self.cache {
+            set_json_str_value(options, "cache", cache);
+        }
+        if self.embed {
+            set_json_bool_value(options, "embed", true);
+        }
+
+        let extend = if let Some(extend) = self.extend {
+            Some(extend)
+        } else if self.append {
+            Some("end")
+        } else if self.prepend {
+            Some("start")
+        } else {
+            None
+        };
+        if let Some(extend) = extend {
+            set_json_str_value(options, "extend", extend);
+        }
+
+        if self.debug {
+            set_json_bool_value(options, "debug", true);
+        }
+    }
+
+    pub fn build_options(&self, stdin_consumed: &mut bool) -> JsonMap {
+        let mut options = self.parse_options(stdin_consumed);
+        self.apply_known_options(&mut options);
+        options
+    }
+
+    pub fn to_parameters(&'l self, options: JsonMap, default_content_type: Option<&'l str>) -> DisplayParameters<'l> {
+        let (panel, slot) = parse_location(self.location.as_deref());
+        DisplayParameters {
+            panel,
+            slot,
+            content_type: self.content_type.or(default_content_type),
+            presets: self.presets.clone(),
+            options,
+        }
+    }
+}
+
 fn mime_from_extension(ext: &str) -> Option<Mime> {
     let ext_low = ext.to_lowercase();
     match ext_low.as_ref() {
@@ -265,7 +265,7 @@ pub fn dispatch_display_command(cfg: &CliConfig, cmd: &DisplayCommand) -> i32 {
     let mut file_arg: Option<&str> = cmd.file_input.as_deref();
 
     if text_arg.is_none() && url_arg.is_none() && file_arg.is_none() {
-        source_auto_content_uf(&cmd.auto_content, &mut text_arg, &mut url_arg, &mut file_arg);
+        source_auto_content_uf(cmd.auto_content, &mut text_arg, &mut url_arg, &mut file_arg);
     }
 
     let mut stdin_consumed = false;
