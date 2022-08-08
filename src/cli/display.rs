@@ -278,30 +278,30 @@ pub fn dispatch_display_command(cfg: &CliConfig, cmd: &DisplayCommand) -> i32 {
     let request = if let Some(text_input) = text_arg {
         let params = cmd.to_parameters(options, Some("text/plain"));
         trace!(cfg, "Text request");
-        display_text_request(&cfg.api, &params, text_input)
+        display_text_request(&params, text_input)
     } else if let Some(file_input) = file_arg {
         let content_type = content_type_for_filename(cfg, cmd, file_input);
         let params = cmd.to_parameters(options, content_type.as_deref());
         if !cmd.no_file_url && has_local_host(&cfg.api.server.get_api_url()) {
             let file_url = file_url(file_input);
             trace!(cfg, "File request as file URL: {}", file_url);
-            display_url_request(&cfg.api, &params, &file_url)
+            display_url_request(&params, &file_url)
         } else {
             trace!(cfg, "File request as stream: {}", file_input);
-            display_file_request(&cfg.api, &params, file_input)
+            display_file_request(&params, file_input)
         }
     } else if let Some(url_input) = url_arg {
         let content_type = content_type_for_url(cfg, cmd, url_input);
         let params = cmd.to_parameters(options, content_type.as_deref());
         trace!(cfg, "URL request: {}", url_input);
-        display_url_request(&cfg.api, &params, url_input)
+        display_url_request(&params, url_input)
     } else {
         let params = cmd.to_parameters(options, Some("application/octet-stream"));
         trace!(cfg, "Trying to read from STDIN");
         if stdin_consumed {
             panic!("Can not read display content from STDIN, because STDIN was already consumed by options!");
         }
-        display_stdin_request(&cfg.api, &params)
+        display_stdin_request(&params)
     };
 
     run_request(cfg, request);

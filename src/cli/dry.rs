@@ -13,10 +13,10 @@ use super::{CliConfig};
 
 fn request_method_name(client_request: &ClientRequest) -> &str {
     match client_request.method {
-        // ClientRequestMethod::GET => "GET",
+        ClientRequestMethod::GET => "GET",
         ClientRequestMethod::POST => "POST",
-        // ClientRequestMethod::PUT => "PUT",
-        // ClientRequestMethod::DELETE => "DELETE",
+        ClientRequestMethod::PUT => "PUT",
+        ClientRequestMethod::DELETE => "DELETE",
     }
 }
 

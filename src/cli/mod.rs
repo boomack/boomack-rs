@@ -340,11 +340,16 @@ fn source_auto_content_f<'t>(content: Option<&'t str>, text: &mut Option<&'t str
 }
 
 fn run_request(cfg: &CliConfig, mut client_request: ClientRequest) {
+
+    client_request.set_header("Accept", cfg.api.client.get_format());
+
     if cfg.is_dry_run() {
         client_request.unset_header("User-Agent");
         print_request(cfg, client_request).unwrap();
         return
     }
+
+    client_request.set_header("User-Agent", format!("boomack-client-rs/{}", env!("CARGO_PKG_VERSION")));
 
     let request_url = build_request_url(&cfg.api, &client_request.route);
     trace!(cfg, "Sending request to {}", request_url);

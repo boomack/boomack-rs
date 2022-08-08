@@ -22,13 +22,11 @@ pub fn init_agent(cfg: &Config) -> Agent {
         .build()
 }
 
-
-
 pub enum ClientRequestMethod {
-    // GET,
+    GET,
     POST,
-    // PUT,
-    // DELETE,
+    PUT,
+    DELETE,
 }
 
 pub type ClientRequestHeaders = HashMap<String, String>;
@@ -82,16 +80,11 @@ impl ClientRequest {
         self.body = ClientRequestBody::StdIn;
     }
 
-    // pub fn get(route: String) -> ClientRequest { Self::new(ClientRequestMethod::GET, route) }
+    pub fn get(route: String) -> ClientRequest { Self::new(ClientRequestMethod::GET, route) }
     pub fn post(route: String) -> ClientRequest { Self::new(ClientRequestMethod::POST, route) }
-    // pub fn put(route: String) -> ClientRequest { Self::new(ClientRequestMethod::PUT, route) }
-    // pub fn delete(route: String) -> ClientRequest { Self::new(ClientRequestMethod::DELETE, route) }
+    pub fn put(route: String) -> ClientRequest { Self::new(ClientRequestMethod::PUT, route) }
+    pub fn delete(route: String) -> ClientRequest { Self::new(ClientRequestMethod::DELETE, route) }
 
-}
-
-pub fn prep_request(cfg: &Config, client_request:  &mut ClientRequest) {
-    client_request.set_header("User-Agent", format!("boomack-client-rs/{}", env!("CARGO_PKG_VERSION")));
-    client_request.set_header("Accept", cfg.client.get_format());
 }
 
 pub fn send_request(cfg: &Config, client_request: &ClientRequest) -> Result<Response, Error> {
@@ -99,10 +92,10 @@ pub fn send_request(cfg: &Config, client_request: &ClientRequest) -> Result<Resp
 
     let agent = init_agent(cfg);
     let mut req = match client_request.method {
-        // ClientRequestMethod::GET => agent.get(&request_url),
+        ClientRequestMethod::GET => agent.get(&request_url),
         ClientRequestMethod::POST => agent.post(&request_url),
-        // ClientRequestMethod::PUT => agent.put(&request_url),
-        // ClientRequestMethod::DELETE => agent.delete(&request_url),
+        ClientRequestMethod::PUT => agent.put(&request_url),
+        ClientRequestMethod::DELETE => agent.delete(&request_url),
     };
     for (name, value) in &client_request.headers {
         req = req.set(name, value);

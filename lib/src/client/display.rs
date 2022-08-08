@@ -1,6 +1,5 @@
 use std::path::PathBuf;
 use super::json::*;
-use super::config::{Config};
 use super::api::*;
 
 pub struct DisplayParameters<'l> {
@@ -11,8 +10,7 @@ pub struct DisplayParameters<'l> {
     pub options: JsonMap,
 }
 
-fn init_display_request_body(p: &DisplayParameters) -> JsonMap
-{
+fn init_display_request_body(p: &DisplayParameters) -> JsonMap {
     let mut req = JsonMap::new();
     if !p.presets.is_empty() {
         set_json_str_arr_value(&mut req, "presets", &p.presets);
@@ -38,25 +36,16 @@ fn build_display_json_request(body: JsonMap) -> ClientRequest {
     req
 }
 
-pub fn display_text_request(
-    cfg: &Config, p: &DisplayParameters, text: &str)
-    -> ClientRequest
-{
+pub fn display_text_request(p: &DisplayParameters, text: &str) -> ClientRequest {
     let mut body = init_display_request_body(p);
     set_json_str_value(&mut body, "text", text);
-    let mut req = build_display_json_request(body);
-    prep_request(cfg, &mut req);
-    req
+    build_display_json_request(body)
 }
 
-pub fn display_url_request(cfg: &Config, p: &DisplayParameters, url: &str)
-    -> ClientRequest
-{
+pub fn display_url_request(p: &DisplayParameters, url: &str) -> ClientRequest {
     let mut body = init_display_request_body(p);
     set_json_str_value(&mut body, "src", url);
-    let mut req = build_display_json_request(body);
-    prep_request(cfg, &mut req);
-    req
+    build_display_json_request(body)
 }
 
 fn build_stream_display_request_route(p: &DisplayParameters) -> String {
@@ -70,8 +59,7 @@ fn build_stream_display_request_route(p: &DisplayParameters) -> String {
     route
 }
 
-fn build_stream_display_request(p: &DisplayParameters) -> ClientRequest
-{
+fn build_stream_display_request(p: &DisplayParameters) -> ClientRequest {
     let route = build_stream_display_request_route(p);
     let mut req = ClientRequest::post(route);
     req.set_header("Content-Type", p.content_type.unwrap_or("application/octet-stream"));
@@ -83,21 +71,14 @@ fn build_stream_display_request(p: &DisplayParameters) -> ClientRequest
     req
 }
 
-pub fn display_file_request(
-    cfg: &Config, p: &DisplayParameters, filename: &str)
-    -> ClientRequest
-{
+pub fn display_file_request(p: &DisplayParameters, filename: &str) -> ClientRequest {
     let mut req = build_stream_display_request(p);
     req.set_file_body(PathBuf::from(filename));
-    prep_request(cfg, &mut req);
     req
 }
 
-pub fn display_stdin_request(cfg: &Config, p: &DisplayParameters)
-    -> ClientRequest
-{
+pub fn display_stdin_request(p: &DisplayParameters) -> ClientRequest {
     let mut req = build_stream_display_request(p);
     req.set_stdin_body();
-    prep_request(cfg, &mut req);
     req
 }

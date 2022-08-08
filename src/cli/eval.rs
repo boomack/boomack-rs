@@ -37,13 +37,13 @@ pub fn dispatch_eval_command(cfg: &CliConfig, args: &EvalSubCommandArguments) ->
     let params = args.to_parameters();
     let request = if let Some(text_input) = text_content {
         trace!(cfg, "JavaScript from text string");
-        eval_text_request(&cfg.api, &params, text_input)
+        eval_text_request(params, text_input)
     } else if let Some(file_input) = file_content {
         trace!(cfg, "JavaScript form file: {}", file_input);
-        eval_file_request(&cfg.api, &params, file_input)
+        eval_file_request(params, file_input)
     } else {
         trace!(cfg, "Trying to read JavaScript from STDIN");
-        eval_stdin_request(&cfg.api, &params)
+        eval_stdin_request(params)
     };
 
     run_request(cfg, request);
