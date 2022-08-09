@@ -110,7 +110,7 @@ pub fn parse_structure<F>(s: &str,
                 }
             }
         } else {
-            panic!("Can not read options from STDIN, because STDIN was already consumed!")
+            panic!("Can not read from STDIN, because STDIN was already consumed!")
         }
     } else if s.len() <= MAX_FILEPATH_LENGTH {
         let path = Path::new(s);
@@ -143,15 +143,21 @@ pub fn parse_structure<F>(s: &str,
         } else if let Some(err) = err {
             eprintln!("{:?}", err);
         }
-        panic!("Failed to parse YAML");
+        panic!("Failed to parse YAML/JSON");
     };
 
     match YamlLoader::load_from_str(input) {
-        Ok(yaml_data) if contains_bad_result(&yaml_data) => panic!("Invalid YAML"),
+        Ok(yaml_data) if contains_bad_result(&yaml_data) => panic!("Invalid YAML/JSON"),
         Ok(yaml_data) if is_just_a_string(&yaml_data) => fallback_from_yaml(None),
         Ok(yaml_data) => merge_layers(yaml_docs_to_json(yaml_data)),
         Err(err) => fallback_from_yaml(Some(err)),
     }
+}
+
+pub fn load_structure(s: &str,
+    allow_stdin: bool, stdin_consumed: &mut bool
+) -> JsonMap {
+    parse_structure(s, allow_stdin, stdin_consumed, None)
 }
 
 pub fn merge_layers<T>(layers: T) -> JsonMap

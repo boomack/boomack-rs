@@ -9,6 +9,17 @@ pub fn pprint_json<T>(x: &T) -> String
     serde_json::to_string_pretty(x).unwrap()
 }
 
+pub fn to_json_map<T>(x: &T) -> std::result::Result<JsonMap, Box<dyn std::error::Error>>
+    where T: serde::Serialize
+{
+    let value = serde_json::to_value(x)?;
+    if let JVal::Object(map) = value {
+        std::result::Result::Ok(map)
+    } else {
+        panic!("Serialized object is no JSON map");
+    }
+}
+
 pub fn set_json_value(map: &mut JsonMap, key: &str, value: JVal)
 {
     map.insert(String::from(key), value);

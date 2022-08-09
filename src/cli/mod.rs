@@ -400,3 +400,4 @@ mod structs;
 mod dry;
 mod display;
 mod eval;
+mod panel;
