@@ -1,4 +1,5 @@
 use clap::{Args, Subcommand};
+use serde::Serialize;
 use boomack::client::panel::{
     get_panel_ids_request,
     get_panel_layout_request,
@@ -11,13 +12,13 @@ use boomack::client::panel::{
 use super::structs::load_structure;
 use super::{CliConfig, run_request};
 
-#[derive(Args)]
+#[derive(Args, Serialize)]
 pub struct PanelCommandArguments {
     #[clap(subcommand)]
     command: Option<PanelSubCommands>,
 }
 
-#[derive(Subcommand)]
+#[derive(Subcommand, Serialize)]
 pub enum PanelSubCommands {
     #[clap(name = "ls", about = "List all panels")]
     List,
@@ -41,14 +42,14 @@ pub enum PanelSubCommands {
     Delete(DeletePanelArguments),
 }
 
-#[derive(Args)]
+#[derive(Args, Serialize)]
 pub struct GetPanelArguments {
     #[clap(value_name = "PANEL_ID",
         help = "The ID of the panel; defaults to 'default'")]
     panel_id: Option<String>,
 }
 
-#[derive(Args)]
+#[derive(Args, Serialize)]
 pub struct SetPanelLayoutArguments {
     #[clap(value_name = "PANEL_ID",
         help = "The ID of the panel")]
@@ -59,7 +60,7 @@ pub struct SetPanelLayoutArguments {
     layout: String,
 }
 
-#[derive(Args)]
+#[derive(Args, Serialize)]
 pub struct ExportPanelArguments {
     #[clap(value_name = "PANEL_ID",
         help = "The ID of the panel; defaults to 'default'")]
@@ -83,7 +84,7 @@ impl<'l> ExportPanelArguments {
     }
 }
 
-#[derive(Args)]
+#[derive(Args, Serialize)]
 pub struct DeletePanelArguments {
     #[clap(value_name = "PANEL_ID",
         help = "The ID of the panel")]
@@ -92,7 +93,7 @@ pub struct DeletePanelArguments {
 
 pub fn dispatch_panel_command(cfg: &CliConfig, args: &PanelCommandArguments) -> i32 {
     let mut stdin_consumed = false;
-    let request = if let Some(sub_command) = args.command {
+    let request = if let Some(sub_command) = &args.command {
         match sub_command {
             PanelSubCommands::List => get_panel_ids_request(),
             PanelSubCommands::Get(args) => get_panel_layout_request(args.panel_id.as_deref()),

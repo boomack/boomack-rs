@@ -34,7 +34,7 @@ fn key_value_pair(s: &str) -> Option<(String, JVal)>
     }
 }
 
-pub fn parse_kvp_lines(s: &str) -> JsonMap {
+pub fn parse_kvp_lines(s: &str) -> Option<JsonMap> {
     let mut result = JsonMap::new();
     for line in s.lines() {
         if line.len() == 0 || line.starts_with("#") { continue; }
@@ -43,7 +43,7 @@ pub fn parse_kvp_lines(s: &str) -> JsonMap {
             None => { panic!("Failed to parse key-value-pair: {}", line); },
         }
     }
-    result
+    Some(result)
 }
 
 fn is_stdin_indicator(s: &str) -> bool {
@@ -89,9 +89,9 @@ fn yaml_docs_to_json(yaml_docs: Vec<Yaml>) -> impl Iterator<Item=JsonMap>
 
 pub fn parse_structure<F>(s: &str,
     allow_stdin: bool, stdin_consumed: &mut bool,
-    parser: Option<F>)
-    -> JsonMap
-    where F: Fn(&str) -> JsonMap
+    parser: F
+) -> JsonMap
+    where F: Fn(&str) -> Option<JsonMap>
 {
     if s.len() == 0 { return JsonMap::new(); }
 
@@ -138,8 +138,8 @@ pub fn parse_structure<F>(s: &str,
     let input = ext_input.as_deref().unwrap_or(s);
 
     let fallback_from_yaml = |err: Option<ScanError>| {
-        if let Some(parser) = parser {
-            return parser(input)
+        if let Some(parsed) = parser(input) {
+            return parsed
         } else if let Some(err) = err {
             eprintln!("{:?}", err);
         }
@@ -157,7 +157,7 @@ pub fn parse_structure<F>(s: &str,
 pub fn load_structure(s: &str,
     allow_stdin: bool, stdin_consumed: &mut bool
 ) -> JsonMap {
-    parse_structure(s, allow_stdin, stdin_consumed, None)
+    parse_structure(s, allow_stdin, stdin_consumed, |_| None)
 }
 
 pub fn merge_layers<T>(layers: T) -> JsonMap

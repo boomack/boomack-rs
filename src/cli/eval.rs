@@ -1,5 +1,5 @@
-use clap::{Args};
-use serde::{Serialize};
+use clap::Args;
+use serde::Serialize;
 use boomack::client::eval::{
     EvalParameters,
     eval_text_request,
@@ -8,7 +8,7 @@ use boomack::client::eval::{
 };
 use super::{CliConfig, source_auto_content_f, run_request};
 
-#[derive(Debug, Args, Serialize)]
+#[derive(Args, Serialize)]
 pub struct EvalSubCommandArguments {
 
     #[clap(short = 'l', long = "location", alias = "target",

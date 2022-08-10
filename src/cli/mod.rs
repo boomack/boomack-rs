@@ -5,7 +5,7 @@ use std::error::Error;
 use clap::{Parser, ArgGroup, Subcommand};
 use termcolor::{ColorChoice};
 use http_types::url::{Url, Host};
-use serde::{Serialize, Deserialize};
+use serde::{Serialize};
 use boomack::client::config::Config;
 use boomack::client::api::{
     Response as ApiResponse,
@@ -20,10 +20,8 @@ use self::display::{
     DisplaySubCommandArguments,
     dispatch_display_command,
 };
-use self::eval::{
-    EvalSubCommandArguments,
-    dispatch_eval_command,
-};
+use self::eval::{ EvalSubCommandArguments, dispatch_eval_command };
+use self::panel::{ PanelCommandArguments, dispatch_panel_command };
 
 #[macro_use] mod macros;
 
@@ -52,7 +50,7 @@ fn has_local_host(url_str: &str) -> bool {
     as_url(url_str).map_or(false, |url| host_is_local(&url))
 }
 
-#[derive(Debug, Parser, Serialize)]
+#[derive(Parser, Serialize)]
 #[clap(author, version, about)]
 #[clap(propagate_version = true)]
 #[clap(group(ArgGroup::new("input").args(&["text-input", "url-input", "file-input"])))]
@@ -71,6 +69,11 @@ pub struct CommandLineArgs {
     #[clap(long = "token",
            help = "An authentication token for API access")]
     pub token: Option<String>,
+
+    #[clap(long = "format",
+           help = "Preferred format for output",
+           possible_values = ["text", "json", "html"])]
+    pub format: Option<String>,
 
     #[clap(long = "dry",
            help = "Do not send, but print the HTTP request as plain text",
@@ -191,7 +194,7 @@ pub struct CommandLineArgs {
     // ---------------------------------------
 }
 
-#[derive(Debug, PartialEq, Serialize, Deserialize)]
+#[derive(PartialEq, Serialize)]
 pub struct CliConfig {
     pub api: Config,
     pub dry: bool,
@@ -219,6 +222,13 @@ impl CommandLineArgs {
         let mut api_cfg = Config::new();
         api_cfg.server.url = self.api_url.as_deref().map(String::from);
         api_cfg.client.token = self.token.as_deref().map(String::from);
+        api_cfg.client.format = match self.format.as_deref() {
+            Some("text") => Some(String::from("text/plain")),
+            Some("json") => Some(String::from("application/json")),
+            Some("html") => Some(String::from("text/html")),
+            Some(format) => Some(String::from(format)),
+            None => None,
+        };
         api_cfg.fill_gaps_with(&Config::from_env());
         if !api_cfg.is_complete() {
             api_cfg.load_unknown_config_files(&self.config_files);
@@ -257,13 +267,16 @@ impl CommandLineArgs {
     }
 }
 
-#[derive(Debug, Subcommand, Serialize)]
+#[derive(Subcommand, Serialize)]
 pub enum Commands {
     #[clap(about = "Display media content")]
     Display(DisplaySubCommandArguments),
 
     #[clap(about = "Evaluate JavaScript code inside a panel")]
     Eval(EvalSubCommandArguments),
+
+    #[clap(about = "Manage panels")]
+    Panel(PanelCommandArguments),
 }
 
 pub fn parse_cli_args() -> CommandLineArgs {
@@ -292,6 +305,7 @@ pub fn dispatch_command(args: &CommandLineArgs, cfg: &CliConfig) -> i32 {
         match command {
             Commands::Display(sub_args) => dispatch_display_command(cfg, &sub_args.get_display_command()),
             Commands::Eval(sub_args) => dispatch_eval_command(cfg, &sub_args),
+            Commands::Panel(panel_args) => dispatch_panel_command(cfg, &panel_args),
         }
     } else {
         dispatch_display_command(cfg, &args.get_display_command())

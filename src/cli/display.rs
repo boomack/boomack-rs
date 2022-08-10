@@ -1,9 +1,9 @@
 use std::path::Path;
 use clap::{Args, ArgGroup};
-use serde::{Serialize};
 use http_types::url::Url;
 use http_types::mime::Mime;
 use http_types::headers::{HeaderValues, ToHeaderValues};
+use serde::Serialize;
 use boomack::client::json::*;
 use boomack::client::display::{
     DisplayParameters,
@@ -21,7 +21,7 @@ use super::{
     run_request,
 };
 
-#[derive(Debug, Args, Serialize)]
+#[derive(Args, Serialize)]
 #[clap(group(ArgGroup::new("input").args(&["text-input", "url-input", "file-input"])))]
 pub struct DisplaySubCommandArguments {
 
@@ -146,7 +146,7 @@ impl<'l> DisplayCommand<'l> {
 
     fn parse_options(&self, stdin_consumed: &mut bool) -> JsonMap {
         let option_layers = self.options.clone().into_iter()
-            .map(|o| parse_structure(&o, true, stdin_consumed, Some(parse_kvp_lines)));
+            .map(|o| parse_structure(&o, true, stdin_consumed, parse_kvp_lines));
         merge_layers(option_layers)
     }
 
