@@ -27,19 +27,19 @@ pub enum PanelSubCommands {
     Get(PanelIdArguments),
 
     #[clap(about = "Create new panel with given layout")]
-    Add(SetPanelLayoutArguments),
+    Add(PanelLayoutUpdateArguments),
 
     #[clap(name = "layout", about = "Set the layout of a panel")]
-    Set(SetPanelLayoutArguments),
+    Set(PanelLayoutUpdateArguments),
 
     #[clap(about = "Clear all slots in a panel")]
     Clear(PanelIdArguments),
 
     #[clap(about = "Export panel content to a path on the server")]
-    Export(ExportPanelArguments),
+    Export(PanelExportArguments),
 
     #[clap(alias = "rm", about = "Delete a panel")]
-    Delete(DeletePanelArguments),
+    Delete(PanelDeleteArguments),
 }
 
 #[derive(Args, Serialize)]
@@ -50,18 +50,18 @@ pub struct PanelIdArguments {
 }
 
 #[derive(Args, Serialize)]
-pub struct SetPanelLayoutArguments {
+pub struct PanelLayoutUpdateArguments {
     #[clap(value_name = "PANEL_ID",
         help = "The ID of the panel")]
     panel_id: String,
 
     #[clap(value_name = "LAYOUT",
-        help = "A path to a JSON/YAML file, a YAML/JSON encoded layout request, or 'STDIN'")]
+        help = "A YAML/JSON encoded layout request, a path to a JSON/YAML file, or 'STDIN'")]
     layout: String,
 }
 
 #[derive(Args, Serialize)]
-pub struct ExportPanelArguments {
+pub struct PanelExportArguments {
     #[clap(value_name = "PANEL_ID",
         help = "The ID of the panel; defaults to 'default'")]
     panel_id: Option<String>,
@@ -75,7 +75,7 @@ pub struct ExportPanelArguments {
     theme: Option<String>,
 }
 
-impl<'l> ExportPanelArguments {
+impl<'l> PanelExportArguments {
     pub fn to_parameters(&'l self) -> PanelExportParameters<'l> {
         PanelExportParameters {
             path: self.path.as_deref(),
@@ -85,7 +85,7 @@ impl<'l> ExportPanelArguments {
 }
 
 #[derive(Args, Serialize)]
-pub struct DeletePanelArguments {
+pub struct PanelDeleteArguments {
     #[clap(value_name = "PANEL_ID",
         help = "The ID of the panel")]
     panel_id: String,
