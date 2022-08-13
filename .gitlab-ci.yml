@@ -7,10 +7,13 @@ variables:
   EXT: ''
 
 stages:
-  - build
+  - build-x86
+  - build-x64
+  - build-arm
+  - build-win
+  - build-aarch64
 
 .cross-build-template: &cross-build
-  stage: build
   rules:
     - if: $CI_COMMIT_REF_NAME == "build"
   script:
@@ -22,53 +25,63 @@ stages:
       - ${BINARY_NAME}_${TARGET}${EXT}
 
 build-i686-unknown-linux-gnu:
+  stage: build-x86
   <<: *cross-build
   variables:
     TARGET: i686-unknown-linux-gnu
 
 build-x86_64-unknown-linux-gnu:
+  stage: build-x64
   <<: *cross-build
   variables:
     TARGET: x86_64-unknown-linux-gnu
 
 build-x86_64-unknown-linux-musl:
+  stage: build-x64
   <<: *cross-build
   variables:
     TARGET: x86_64-unknown-linux-musl
 
 build-arm-unknown-linux-gnueabihf:
+  stage: build-arm
   <<: *cross-build
   variables:
     TARGET: arm-unknown-linux-gnueabihf
 
 build-armv7-unknown-linux-gnueabihf:
+  stage: build-arm
   <<: *cross-build
   variables:
     TARGET: armv7-unknown-linux-gnueabihf
 
-# build-aarch64-linux-android:
-#   <<: *cross-build
-#   variables:
-#     TARGET: aarch64-linux-android
-
-# build-aarch64-unknown-linux-gnu:
-#   <<: *cross-build
-#   variables:
-#     TARGET: aarch64-unknown-linux-gnu
-
-# build-aarch64-unknown-linux-musl:
-#   <<: *cross-build
-#   variables:
-#     TARGET: aarch64-unknown-linux-musl
-
 # build-i686-pc-windows-gnu:
+#   stage: build-win
 #   <<: *cross-build
 #   variables:
 #     TARGET: i686-pc-windows-gnu
 #     EXT: .exe
 
 # build-x86_64-pc-windows-gnu:
+#   stage: build-win
 #   <<: *cross-build
 #   variables:
 #     TARGET: x86_64-pc-windows-gnu
 #     EXT: .exe
+
+# build-aarch64-linux-android:
+#   stage: build-aarch64
+#   <<: *cross-build
+#   variables:
+#     TARGET: aarch64-linux-android
+
+# build-aarch64-unknown-linux-gnu:
+#   stage: build-aarch64
+#   <<: *cross-build
+#   variables:
+#     TARGET: aarch64-unknown-linux-gnu
+
+# build-aarch64-unknown-linux-musl:
+#   stage: build-aarch64
+#   <<: *cross-build
+#   variables:
+#     TARGET: aarch64-unknown-linux-musl
