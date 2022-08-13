@@ -24,7 +24,7 @@ pub enum PanelSubCommands {
     List,
 
     #[clap(about = "Get the layout of a panel")]
-    Get(GetPanelArguments),
+    Get(PanelIdArguments),
 
     #[clap(about = "Create new panel with given layout")]
     Add(SetPanelLayoutArguments),
@@ -33,9 +33,9 @@ pub enum PanelSubCommands {
     Set(SetPanelLayoutArguments),
 
     #[clap(about = "Clear all slots in a panel")]
-    Clear(GetPanelArguments),
+    Clear(PanelIdArguments),
 
-    #[clap(about = "Export panel to a path on the server")]
+    #[clap(about = "Export panel content to a path on the server")]
     Export(ExportPanelArguments),
 
     #[clap(alias = "rm", about = "Delete a panel")]
@@ -43,7 +43,7 @@ pub enum PanelSubCommands {
 }
 
 #[derive(Args, Serialize)]
-pub struct GetPanelArguments {
+pub struct PanelIdArguments {
     #[clap(value_name = "PANEL_ID",
         help = "The ID of the panel; defaults to 'default'")]
     panel_id: Option<String>,

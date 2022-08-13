@@ -22,6 +22,7 @@ use self::display::{
 };
 use self::eval::{ EvalSubCommandArguments, dispatch_eval_command };
 use self::panel::{ PanelCommandArguments, dispatch_panel_command };
+use self::slot::{ SlotCommandArguments, dispatch_slot_command };
 
 #[macro_use] mod macros;
 
@@ -277,6 +278,9 @@ pub enum Commands {
 
     #[clap(about = "Manage panels")]
     Panel(PanelCommandArguments),
+
+    #[clap(about = "Clear or export single slots")]
+    Slot(SlotCommandArguments),
 }
 
 pub fn parse_cli_args() -> CommandLineArgs {
@@ -306,6 +310,7 @@ pub fn dispatch_command(args: &CommandLineArgs, cfg: &CliConfig) -> i32 {
             Commands::Display(sub_args) => dispatch_display_command(cfg, &sub_args.get_display_command()),
             Commands::Eval(sub_args) => dispatch_eval_command(cfg, &sub_args),
             Commands::Panel(panel_args) => dispatch_panel_command(cfg, &panel_args),
+            Commands::Slot(slot_args) => dispatch_slot_command(cfg, &slot_args),
         }
     } else {
         dispatch_display_command(cfg, &args.get_display_command())
@@ -415,3 +420,4 @@ mod dry;
 mod display;
 mod eval;
 mod panel;
+mod slot;
