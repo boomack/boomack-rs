@@ -304,7 +304,5 @@ pub fn dispatch_display_command(cfg: &CliConfig, cmd: &DisplayCommand) -> i32 {
         display_stdin_request(&params)
     };
 
-    run_request(cfg, request);
-
-    return 0;
+    run_request(cfg, request)
 }

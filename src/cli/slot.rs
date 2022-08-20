@@ -77,7 +77,5 @@ pub fn dispatch_slot_command(cfg: &CliConfig, args: &SlotCommandArguments) -> i3
             clear_slot_request(panel_id, slot_id)
         },
     };
-    run_request(cfg, request);
-
-    return 0;
+    run_request(cfg, request)
 }

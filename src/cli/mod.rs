@@ -358,14 +358,14 @@ fn source_auto_content_f<'t>(content: Option<&'t str>, text: &mut Option<&'t str
     }
 }
 
-fn run_request(cfg: &CliConfig, mut client_request: ClientRequest) {
+fn run_request(cfg: &CliConfig, mut client_request: ClientRequest) -> i32 {
 
     client_request.set_header("Accept", cfg.api.client.get_format());
 
     if cfg.is_dry_run() {
         client_request.unset_header("User-Agent");
         print_request(cfg, client_request).unwrap();
-        return
+        return 0;
     }
 
     client_request.set_header("User-Agent", format!("boomack-client-rs/{}", env!("CARGO_PKG_VERSION")));
@@ -379,7 +379,7 @@ fn run_request(cfg: &CliConfig, mut client_request: ClientRequest) {
         trace!(cfg, "Received HTTP response [{}] {}", res.status(), res.status_text());
         print!("{}", res.into_string().unwrap_or(String::from("<BINARY RESPONSE CONTENT>")));
     };
-    let error_handler = |attempt, err: ApiError| {
+    let error_handler = |attempt, err: ApiError| -> i32 {
         if cfg.api.client.get_retry() > 0 {
             eprintln!("Attempt {} failed", attempt);
         }
@@ -389,6 +389,7 @@ fn run_request(cfg: &CliConfig, mut client_request: ClientRequest) {
                 eprintln!("HTTP Status {}", code);
                 eprintln!();
                 print!("{}", res.into_string().unwrap_or(String::from("<BINARY RESPONSE CONTENT>")));
+                return code as i32;
             },
             ApiError::Transport(err) => {
                 trace!(cfg, "Network error");
@@ -396,6 +397,7 @@ fn run_request(cfg: &CliConfig, mut client_request: ClientRequest) {
                 if let Some(source) = err.source() {
                     eprintln!("{}", source);
                 }
+                return 1;
             },
         }
     };
@@ -403,14 +405,23 @@ fn run_request(cfg: &CliConfig, mut client_request: ClientRequest) {
     if matches!(client_request.body, ClientRequestBody::StdIn) {
         match send_request(&cfg.api, &client_request) {
             Err(err) => error_handler(1, err),
-            Ok(res) => result_handler(res),
+            Ok(res) => {
+                result_handler(res);
+                return 0;
+            },
         }
     } else {
+        let mut status_code = 0;
         match send_request_with_retry(&cfg.api, &client_request,
-            Some(attempt_handler), Some(error_handler), Some(retry_handler))
+            Some(attempt_handler),
+            Some(|attempt, err| { status_code = error_handler(attempt, err); }),
+            Some(retry_handler))
         {
-            Some(res) => result_handler(res),
-            None => { },
+            Some(res) => {
+                result_handler(res);
+                return 0;
+            },
+            None => status_code,
         }
     }
 }

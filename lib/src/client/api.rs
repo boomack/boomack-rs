@@ -114,30 +114,30 @@ pub fn send_request(cfg: &Config, client_request: &ClientRequest) -> Result<Resp
 
 pub fn send_request_with_retry<FnAttempt, FnFailure, FnRetry>(
     cfg: &Config, client_request: &ClientRequest,
-    attempt_cb: Option<FnAttempt>,
-    failure_cb: Option<FnFailure>,
-    retry_cb: Option<FnRetry>)
+    mut attempt_cb: Option<FnAttempt>,
+    mut failure_cb: Option<FnFailure>,
+    mut retry_cb: Option<FnRetry>)
     -> Option<Response>
     where
-        FnAttempt: Fn(u32),
-        FnFailure: Fn(u32, Error),
-        FnRetry: Fn(u32)
+        FnAttempt: FnMut(u32),
+        FnFailure: FnMut(u32, Error),
+        FnRetry: FnMut(u32)
 {
     for attempt in 1..=(cfg.client.get_retry() + 1) {
-        if let Some(attempt_cb) = &attempt_cb { attempt_cb(attempt); }
+        if let Some(attempt_cb) = &mut attempt_cb { attempt_cb(attempt); }
         let result = send_request(cfg, &client_request);
         match result {
             Ok(response) => {
                 return Some(response);
             },
             Err(error) => {
-                if let Some(failure_cb) = &failure_cb { failure_cb(attempt, error); }
+                if let Some(failure_cb) = &mut failure_cb { failure_cb(attempt, error); }
                 if matches!(client_request.body, ClientRequestBody::StdIn) {
                     // can not retry if STDIN was consumed
                     break;
                 } else {
                     if attempt < cfg.client.get_retry() + 1 {
-                        if let Some(retry_cb) = &retry_cb { retry_cb(attempt); }
+                        if let Some(retry_cb) = &mut retry_cb { retry_cb(attempt); }
                     }
                 }
             }

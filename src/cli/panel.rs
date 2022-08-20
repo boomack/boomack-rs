@@ -109,7 +109,5 @@ pub fn dispatch_panel_command(cfg: &CliConfig, args: &PanelCommandArguments) -> 
     } else {
         get_panel_ids_request()
     };
-    run_request(cfg, request);
-
-    return 0;
+    run_request(cfg, request)
 }
