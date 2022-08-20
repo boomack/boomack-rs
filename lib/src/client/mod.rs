@@ -6,3 +6,5 @@ pub mod eval;
 pub mod panels;
 pub mod slots;
 pub mod presets;
+pub mod types;
+pub mod actions;

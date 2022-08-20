@@ -20,6 +20,8 @@ use self::eval::{ EvalSubCommandArguments, dispatch_eval_command };
 use self::panels::{ PanelCommandArguments, dispatch_panel_command };
 use self::slots::{ SlotCommandArguments, dispatch_slot_command };
 use self::presets::{ PresetCommandArguments, dispatch_preset_command };
+use self::types::{ TypeCommandArguments, dispatch_type_command };
+use self::actions::{ ActionCommandArguments, dispatch_action_command };
 
 #[macro_use] mod macros;
 
@@ -281,6 +283,12 @@ pub enum Commands {
 
     #[clap(about = "Manage preset")]
     Preset(PresetCommandArguments),
+
+    #[clap(about = "Manage media types")]
+    Type(TypeCommandArguments),
+
+    #[clap(about = "Manage actions")]
+    Action(ActionCommandArguments),
 }
 
 pub fn parse_cli_args() -> CommandLineArgs {
@@ -312,6 +320,8 @@ pub fn dispatch_command(args: &CommandLineArgs, cfg: &CliConfig) -> i32 {
             Commands::Panel(panel_args) => dispatch_panel_command(cfg, &panel_args),
             Commands::Slot(slot_args) => dispatch_slot_command(cfg, &slot_args),
             Commands::Preset(preset_args) => dispatch_preset_command(cfg, &preset_args),
+            Commands::Type(type_args) => dispatch_type_command(cfg, &type_args),
+            Commands::Action(action_args) => dispatch_action_command(cfg, &action_args),
         }
     } else {
         dispatch_display_command(cfg, &args.get_display_command())
@@ -434,3 +444,5 @@ mod eval;
 mod panels;
 mod slots;
 mod presets;
+mod types;
+mod actions;
