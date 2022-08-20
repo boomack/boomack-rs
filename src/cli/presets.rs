@@ -1,6 +1,6 @@
 use clap::{Args, Subcommand};
 use serde::Serialize;
-use boomack::client::preset::{
+use boomack::client::presets::{
     get_preset_ids_request,
     get_preset_request,
     set_preset_request,

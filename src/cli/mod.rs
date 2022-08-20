@@ -15,15 +15,11 @@ use boomack::client::api::{
     build_request_url,
 };
 use self::dry::print_request;
-use self::display::{
-    DisplayCommand,
-    DisplaySubCommandArguments,
-    dispatch_display_command,
-};
+use self::display::{ DisplayCommand, DisplaySubCommandArguments, dispatch_display_command };
 use self::eval::{ EvalSubCommandArguments, dispatch_eval_command };
-use self::panel::{ PanelCommandArguments, dispatch_panel_command };
-use self::slot::{ SlotCommandArguments, dispatch_slot_command };
-use self::preset::{ PresetCommandArguments, dispatch_preset_command };
+use self::panels::{ PanelCommandArguments, dispatch_panel_command };
+use self::slots::{ SlotCommandArguments, dispatch_slot_command };
+use self::presets::{ PresetCommandArguments, dispatch_preset_command };
 
 #[macro_use] mod macros;
 
@@ -435,6 +431,6 @@ mod structs;
 mod dry;
 mod display;
 mod eval;
-mod panel;
-mod slot;
-mod preset;
+mod panels;
+mod slots;
+mod presets;

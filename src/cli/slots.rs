@@ -1,6 +1,6 @@
 use clap::{Args, Subcommand};
 use serde::Serialize;
-use boomack::client::slot::{
+use boomack::client::slots::{
     clear_slot_request,
     SlotExportParameters,
     export_slot_request,

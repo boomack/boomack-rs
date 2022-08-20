@@ -1,6 +1,6 @@
 use clap::{Args, Subcommand};
 use serde::Serialize;
-use boomack::client::panel::{
+use boomack::client::panels::{
     get_panel_ids_request,
     get_panel_layout_request,
     set_panel_layout_request,
