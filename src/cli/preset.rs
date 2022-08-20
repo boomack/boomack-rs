@@ -37,17 +37,34 @@ pub enum PresetSubCommands {
 pub struct PresetIdArguments {
     #[clap(value_name = "PRESET_ID",
         help = "The ID of the preset")]
-    panel_id: String,
+    preset_id: String,
 }
 
 #[derive(Args, Serialize)]
 pub struct PresetUpdateArguments {
     #[clap(value_name = "PRESET_ID",
         help = "The ID of the preset")]
-    panel_id: String,
+    preset_id: String,
 
     #[clap(value_name = "PRESET",
         help = "A YAML/JSON encoded display options map, a path to a YAML/JSON file, or 'STDIN'")]
     options: String,
 }
 
+pub fn dispatch_preset_command(cfg: &CliConfig, args: &PresetCommandArguments) -> i32 {
+    let mut stdin_consumed = false;
+    let request = if let Some(sub_command) = &args.command {
+        match sub_command {
+            PresetSubCommands::List => get_preset_ids_request(),
+            PresetSubCommands::Get(args) => get_preset_request(&args.preset_id),
+            PresetSubCommands::Add(args) => set_preset_request(&args.preset_id,
+                load_structure(&args.options, true, &mut stdin_consumed)),
+            PresetSubCommands::Set(args) => set_preset_request(&args.preset_id,
+                load_structure(&args.options, true, &mut stdin_consumed)),
+            PresetSubCommands::Delete(args) => delete_preset_request(&args.preset_id),
+        }
+    } else {
+        get_preset_ids_request()
+    };
+    run_request(cfg, request)
+}
