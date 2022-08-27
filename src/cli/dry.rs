@@ -42,15 +42,6 @@ fn print_request_plain(cfg: &CliConfig, client_request: ClientRequest) -> IoResu
 
     let bw = BufferWriter::stdout(cfg.color_choice());
     let mut buf = bw.buffer();
-
-    // set_color(&mut buf, Color::White, false, true)?;
-    // write!(&mut buf, "Server")?;
-    // set_color(&mut buf, Color::White, false, false)?;
-    // write!(&mut buf, ": ")?;
-    // set_color(&mut buf, Color::Cyan, true, false)?;
-    // writeln!(&mut buf, "{}", host_url_str)?;
-    // reset_color(&mut buf)?;
-    // writeln!(&mut buf, "")?;
     set_color(&mut buf, Color::Blue, true, false)?;
     write!(&mut buf, "{} ", method)?;
     set_color(&mut buf, Color::Cyan, true, false)?;
@@ -175,10 +166,10 @@ fn print_request_curl(cfg: &CliConfig, client_request: ClientRequest) -> IoResul
     set_color(&mut buf, Color::White, true, false)?;
     write!(&mut buf, "curl")?;
 
-    // if !matches!(&client_request.method, ClientRequestMethod::GET) {
+    if !matches!(&client_request.method, ClientRequestMethod::GET) {
         let method = request_method_name(&client_request);
         flag(&mut buf, "-X", method, Color::Blue, true)?;
-    // }
+    }
     if let Some(timeout) = cfg.api.client.timeout {
         flag(&mut buf, "--connect-timeout", &timeout.to_string(), Color::White, false)?;
     }
@@ -217,7 +208,8 @@ fn print_request_curl(cfg: &CliConfig, client_request: ClientRequest) -> IoResul
     set_color(&mut buf, Color::Cyan, true, false)?;
     write!(&mut buf, " {}", request_url)?;
     reset_color(&mut buf)?;
-
+    // end with newline
+    writeln!(&mut buf, "")?;
     bw.print(&buf)?;
     IoResult::Ok(())
 }
