@@ -373,6 +373,10 @@ fn run_request(cfg: &CliConfig, mut client_request: ClientRequest) -> i32 {
 
     client_request.set_header("Accept", cfg.api.client.get_format());
 
+    if let Some(token) = cfg.api.client.token.as_deref() {
+        client_request.set_header("Authorization", format!("Token {}", token));
+    }
+
     if cfg.is_dry_run() {
         client_request.unset_header("User-Agent");
         print_request(cfg, client_request).unwrap();
