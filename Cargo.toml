@@ -1,13 +1,20 @@
 [package]
-name = "boom"
+name = "boomack-cli"
 version = "0.1.0"
 
 authors = ["Tobias Kiertscher <dev@mastersign.de>"]
 description = "CLI client for Boomack"
+license = "MIT"
+readme = "src/README.md"
+homepage = "https://boomack.com"
 
 edition = "2021"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[[bin]]
+name = "boom"
+path = "src/main.rs"
 
 [profile.release]
 opt-level = "z" # s: optimize for size, z: also turn of loop vectorization
@@ -17,13 +24,13 @@ strip = true # strip symbols from binary
 panic = "abort" # do not show stack trace, using debug symbols
 
 [dependencies]
-boomack = { path = "lib" }
+boomack = { version = "0.1", path = "lib" }
 regex = "1"
 clap = { version = "3", features = ["derive", "unicode", "wrap_help"] }
-sysinfo = "0.25"
+sysinfo = "0.26"
 termcolor = "1"
-atty = "*"
-serde = { version = "*", features = ["derive"] }
-serde_json = "*"
-yaml-rust = "*"
-http-types = { version = "*" }
+atty = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+yaml-rust = "0.4"
+http-types = { version = "2" }
