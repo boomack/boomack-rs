@@ -200,6 +200,7 @@ fn mime_from_extension(ext: &str) -> Option<Mime> {
         // text types
         "txt" => Some(Mime::from("text/plain")),
         "htm" | "html" => Some(Mime::from("text/html")),
+        "md" => Some(Mime::from("text/markdown")),
 
         // data types
         "xml" | "xsd" | "xslt" => Some(Mime::from("text/xml")),
@@ -215,6 +216,7 @@ fn mime_from_extension(ext: &str) -> Option<Mime> {
         "png" => Some(Mime::from("image/png")),
         "jpg" | "jpeg" => Some(Mime::from("image/jpeg")),
         "gif" => Some(Mime::from("image/gif")),
+        "svg" => Some(Mime::from("image/svg+xml")),
         _ => None
     }
 }
