@@ -86,14 +86,14 @@ fn lookup_yaml_f32(data: &Yaml, key: &str) -> Option<f32> {
     })
 }
 
-#[derive(Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, PartialEq, Clone, Serialize, Deserialize)]
 pub struct ServerConfig {
     pub host: Option<String>,
     pub port: Option<u16>,
     pub url: Option<String>,
 }
 
-#[derive(Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, PartialEq, Clone, Serialize, Deserialize)]
 pub struct ClientConfig {
     pub format: Option<String>,
     pub timeout: Option<f32>,
@@ -101,7 +101,7 @@ pub struct ClientConfig {
     pub token: Option<String>,
 }
 
-#[derive(Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, PartialEq, Clone, Serialize, Deserialize)]
 pub struct Config {
     pub server: ServerConfig,
     pub client: ClientConfig,

@@ -124,10 +124,16 @@ pub struct CommandLineArgs {
     file_input: Option<String>,
 
     #[clap(long = "no-file-url",
-        help_heading = "DISPLAY OPTIONS",
-        help = "Prevents passing a file:// URL in case a file is displayed and the server is localhost",
-        takes_value = false)]
+           help_heading = "DISPLAY OPTIONS",
+           help = "Prevents passing a file:// URL in case a file is displayed and the server is localhost",
+           takes_value = false)]
     no_file_url: bool,
+
+    #[clap(id = "watch", short = 'w', long = "watch",
+           help = "Watch the file and display content on change",
+           requires = "file-input",
+           takes_value = false)]
+    pub watch: bool,
 
     #[clap(short = 't', long = "type", value_name = "MIME_TYPE",
            help_heading = "DISPLAY OPTIONS",
@@ -193,7 +199,7 @@ pub struct CommandLineArgs {
     // ---------------------------------------
 }
 
-#[derive(PartialEq, Serialize)]
+#[derive(PartialEq, Serialize, Clone)]
 pub struct CliConfig {
     pub api: Config,
     pub dry: bool,
@@ -235,6 +241,9 @@ impl CommandLineArgs {
         if !api_cfg.is_complete() {
             api_cfg.load_known_config_files();
         }
+        if self.watch {
+            api_cfg.client.retry = None;
+        }
         // println!("ENV: {:?}", Config::from_env());
         CliConfig {
             api: api_cfg,
@@ -253,6 +262,7 @@ impl CommandLineArgs {
             url_input: self.url_input.as_deref(),
             file_input: self.file_input.as_deref(),
             no_file_url: self.no_file_url,
+            watch: self.watch,
             content_type: self.content_type.as_deref(),
             extend: self.extend.as_deref(),
             prepend: self.prepend,

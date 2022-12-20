@@ -1,9 +1,13 @@
 use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use clap::{Args, ArgGroup};
 use http_types::url::Url;
 use http_types::mime::Mime;
 use http_types::headers::{HeaderValues, ToHeaderValues};
 use serde::Serialize;
+use notify::{Watcher, RecommendedWatcher, RecursiveMode, EventKind};
+use boomack::client::api::ClientRequest;
 use boomack::client::json::*;
 use boomack::client::display::{
     DisplayParameters,
@@ -48,6 +52,12 @@ pub struct DisplaySubCommandArguments {
            help = "Prevents passing a file:// URL in case a file is displayed and the server is localhost",
            takes_value = false)]
     pub no_file_url: bool,
+
+    #[clap(id = "watch", short = 'w', long = "watch",
+           help = "Watch the file and display content on change",
+           requires = "file-input",
+           takes_value = false)]
+    pub watch: bool,
 
     #[clap(short = 't', long = "type", value_name = "MIME_TYPE",
            help = "MIME type of the content")]
@@ -110,6 +120,7 @@ impl DisplaySubCommandArguments {
             url_input: self.url_input.as_deref(),
             file_input: self.file_input.as_deref(),
             no_file_url: self.no_file_url,
+            watch: self.watch,
             content_type: self.content_type.as_deref(),
             extend: self.extend.as_deref(),
             prepend: self.prepend,
@@ -130,6 +141,7 @@ pub struct DisplayCommand<'l> {
     pub url_input: Option<&'l str>,
     pub file_input: Option<&'l str>,
     pub no_file_url: bool,
+    pub watch: bool,
     pub content_type: Option<&'l str>,
     pub extend: Option<&'l str>,
     pub prepend: bool,
@@ -283,11 +295,13 @@ pub fn dispatch_display_command(cfg: &CliConfig, cmd: &DisplayCommand) -> i32 {
         trace!(cfg, "DISPLAY OPTIONS: {}", pprint_json(&options));
     }
 
-    let request = if let Some(text_input) = text_arg {
+    fn text_request(cfg: &CliConfig, cmd: &DisplayCommand, options: JsonMap, text_input: &str) -> ClientRequest {
         let params = cmd.to_parameters(options, Some("text/plain"));
         trace!(cfg, "Text request");
         display_text_request(&params, text_input)
-    } else if let Some(file_input) = file_arg {
+    }
+
+    fn file_request(cfg: &CliConfig, cmd: &DisplayCommand, options: JsonMap, file_input: &str) -> ClientRequest {
         let content_type = content_type_for_filename(cfg, cmd, file_input);
         let params = cmd.to_parameters(options, content_type.as_deref());
         if !cmd.no_file_url && has_local_host(&cfg.api.server.get_api_url()) {
@@ -298,19 +312,95 @@ pub fn dispatch_display_command(cfg: &CliConfig, cmd: &DisplayCommand) -> i32 {
             trace!(cfg, "File request as stream: {}", file_input);
             display_file_request(&params, file_input)
         }
-    } else if let Some(url_input) = url_arg {
+    }
+
+    fn url_request(cfg: &CliConfig, cmd: &DisplayCommand, options: JsonMap, url_input: &str) -> ClientRequest {
         let content_type = content_type_for_url(cfg, cmd, url_input);
         let params = cmd.to_parameters(options, content_type.as_deref());
         trace!(cfg, "URL request: {}", url_input);
         display_url_request(&params, url_input)
-    } else {
+    }
+
+    fn stdin_request(cfg: &CliConfig, cmd: &DisplayCommand, options: JsonMap, stdin_consumed: bool) -> ClientRequest {
         let params = cmd.to_parameters(options, Some("application/octet-stream"));
         trace!(cfg, "Trying to read from STDIN");
         if stdin_consumed {
             panic!("Can not read display content from STDIN, because STDIN was already consumed by options!");
         }
         display_stdin_request(&params)
+    }
+
+    let request = if let Some(text_input) = text_arg {
+        text_request(cfg, cmd, options, text_input)
+    } else if let Some(file_input) = file_arg {
+        file_request(cfg, cmd, options, file_input)
+    } else if let Some(url_input) = url_arg {
+        url_request(cfg, cmd, options, url_input)
+    } else {
+        stdin_request(cfg, cmd, options, stdin_consumed)
     };
 
+    if cmd.watch { if let Some(file_input) = file_arg {
+
+        let first_result = run_request(cfg, request);
+        if first_result != 0 {
+            return first_result;
+        }
+
+        fn run(busy: Arc<AtomicBool>, skipped: Arc<AtomicBool>) {
+            if busy.load(Ordering::Relaxed) {
+                skipped.store(true, Ordering::Relaxed);
+                println!("skip");
+                return;
+            }
+            busy.store(true, Ordering::Relaxed);
+            println!("change");
+
+            // TODO: how to call file_request here?
+            // run_request(cfg, file_request(cfg, cmd, options, file_input));
+            std::thread::sleep(std::time::Duration::from_secs(1));
+
+            busy.store(false, Ordering::Relaxed);
+            if skipped.load(Ordering::Relaxed) {
+                skipped.store(false, Ordering::Relaxed);
+                std::thread::spawn(move || { run(busy.clone(), skipped.clone()); });
+            }
+        }
+
+        fn handler(busy: Arc<AtomicBool>, skipped: Arc<AtomicBool>, res: Result<notify::Event, notify::Error>) {
+            if let Ok(event) = res {
+                if matches!(event.kind, EventKind::Create(_)) || matches!(event.kind, EventKind::Modify(_)) {
+                    std::thread::spawn(move || { run(busy.clone(), skipped.clone()); });
+                }
+            }
+        }
+
+        let busy = Arc::new(AtomicBool::new(false));
+        let skipped = Arc::new(AtomicBool::new(false));
+
+        let mut watcher = Box::new(
+            RecommendedWatcher::new(
+                move |res| {
+                    handler(busy.clone(), skipped.clone(), res);
+                },
+                notify::Config::default())
+                .unwrap());
+        let file_path = Path::new(file_input);
+        let dir_path = file_path.parent()
+            .expect("Can not watch file without parent directory");
+        watcher.watch(dir_path, RecursiveMode::NonRecursive).unwrap();
+        println!("Watching...");
+
+        loop { std::thread::sleep(std::time::Duration::from_millis(100)); }
+        // return 0;
+    } }
     run_request(cfg, request)
+}
+
+struct WatchContext {
+    busy: Arc<AtomicBool>,
+    skipped: Arc<AtomicBool>,
+    cfg: CliConfig,
+    cmd: DisplayCommand,
+    file_input: &str,
 }
