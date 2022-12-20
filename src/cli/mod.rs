@@ -1,6 +1,5 @@
 use std::path::{Path};
 use std::env::{current_dir};
-use std::net::{Ipv4Addr, Ipv6Addr};
 use std::error::Error;
 use clap::{Parser, ArgGroup, Subcommand};
 use termcolor::{ColorChoice};
@@ -41,8 +40,8 @@ fn host_is_local(url: &Url) -> bool {
     url.host().map_or(false,
         |host| match host {
             Host::Domain(dn) => dn == "localhost",
-            Host::Ipv4(ipv4) => ipv4 == Ipv4Addr::LOCALHOST,
-            Host::Ipv6(ipv6) => ipv6 == Ipv6Addr::LOCALHOST,
+            Host::Ipv4(ipv4) => ipv4.is_loopback(),
+            Host::Ipv6(ipv6) => ipv6.is_loopback(),
         })
 }
 
