@@ -270,6 +270,12 @@ pub fn dispatch_display_command(cfg: &CliConfig, cmd: &DisplayCommand) -> i32 {
         source_auto_content_uf(cmd.auto_content, &mut text_arg, &mut url_arg, &mut file_arg);
     }
 
+    if let Some(file_input) = file_arg {
+        if file_input == "-" {
+            file_arg = Option::None;
+        }
+    }
+
     let mut stdin_consumed = false;
     let options = cmd.build_options(&mut stdin_consumed);
 

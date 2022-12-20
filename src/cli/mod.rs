@@ -345,6 +345,7 @@ fn parse_location(location: Option<&str>) -> (Option<&str>, Option<&str>) {
 fn source_auto_content_uf<'t>(content: Option<&'t str>, text: &mut Option<&'t str>, url: &mut Option<&'t str>, filename: &mut Option<&'t str>) {
     if let Some(content) = content {
         // check in order of effort
+        if content == "-" { return; }
         if is_http_url(content) {
             *url = Some(content);
         } else {
@@ -360,6 +361,7 @@ fn source_auto_content_uf<'t>(content: Option<&'t str>, text: &mut Option<&'t st
 
 fn source_auto_content_f<'t>(content: Option<&'t str>, text: &mut Option<&'t str>, filename: &mut Option<&'t str>) {
     if let Some(content) = content {
+        if content == "-" { return; }
         let file_path = Path::new(&content);
         if file_path.is_file() {
             *filename = Some(content);
