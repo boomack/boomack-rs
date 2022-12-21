@@ -130,6 +130,7 @@ pub struct CommandLineArgs {
     no_file_url: bool,
 
     #[clap(id = "watch", short = 'w', long = "watch",
+           help_heading = "DISPLAY OPTIONS",
            help = "Watch the file and display content on change",
            requires = "file-input",
            takes_value = false)]
