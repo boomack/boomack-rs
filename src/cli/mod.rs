@@ -199,7 +199,7 @@ pub struct CommandLineArgs {
     // ---------------------------------------
 }
 
-#[derive(PartialEq, Serialize, Clone)]
+#[derive(PartialEq, Clone, Serialize)]
 pub struct CliConfig {
     pub api: Config,
     pub dry: bool,

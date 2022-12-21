@@ -22,6 +22,7 @@ pub fn init_agent(cfg: &Config) -> Agent {
         .build()
 }
 
+#[derive(Clone)]
 pub enum ClientRequestMethod {
     GET,
     POST,
@@ -31,6 +32,7 @@ pub enum ClientRequestMethod {
 
 pub type ClientRequestHeaders = HashMap<String, String>;
 
+#[derive(Clone)]
 pub enum ClientRequestBody {
     None,
     Json(JsonMap),
@@ -38,6 +40,7 @@ pub enum ClientRequestBody {
     StdIn,
 }
 
+#[derive(Clone)]
 pub struct ClientRequest {
     pub method: ClientRequestMethod,
     pub route: String,

@@ -1,6 +1,9 @@
-use std::path::Path;
-use std::sync::Arc;
+use std::path::{Path, PathBuf};
+use std::str::FromStr;
+use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread::{sleep, spawn};
+use std::time::{Duration, SystemTime};
 use clap::{Args, ArgGroup};
 use http_types::url::Url;
 use http_types::mime::Mime;
@@ -295,13 +298,14 @@ pub fn dispatch_display_command(cfg: &CliConfig, cmd: &DisplayCommand) -> i32 {
         trace!(cfg, "DISPLAY OPTIONS: {}", pprint_json(&options));
     }
 
-    fn text_request(cfg: &CliConfig, cmd: &DisplayCommand, options: JsonMap, text_input: &str) -> ClientRequest {
+    let mut file_path: String = String::from("");
+
+    let request = if let Some(text_input) = text_arg {
         let params = cmd.to_parameters(options, Some("text/plain"));
         trace!(cfg, "Text request");
         display_text_request(&params, text_input)
-    }
-
-    fn file_request(cfg: &CliConfig, cmd: &DisplayCommand, options: JsonMap, file_input: &str) -> ClientRequest {
+    } else if let Some(file_input) = file_arg {
+        file_path = file_input.to_string();
         let content_type = content_type_for_filename(cfg, cmd, file_input);
         let params = cmd.to_parameters(options, content_type.as_deref());
         if !cmd.no_file_url && has_local_host(&cfg.api.server.get_api_url()) {
@@ -312,95 +316,143 @@ pub fn dispatch_display_command(cfg: &CliConfig, cmd: &DisplayCommand) -> i32 {
             trace!(cfg, "File request as stream: {}", file_input);
             display_file_request(&params, file_input)
         }
-    }
-
-    fn url_request(cfg: &CliConfig, cmd: &DisplayCommand, options: JsonMap, url_input: &str) -> ClientRequest {
+    } else if let Some(url_input) = url_arg {
         let content_type = content_type_for_url(cfg, cmd, url_input);
         let params = cmd.to_parameters(options, content_type.as_deref());
         trace!(cfg, "URL request: {}", url_input);
         display_url_request(&params, url_input)
-    }
-
-    fn stdin_request(cfg: &CliConfig, cmd: &DisplayCommand, options: JsonMap, stdin_consumed: bool) -> ClientRequest {
+    } else {
         let params = cmd.to_parameters(options, Some("application/octet-stream"));
         trace!(cfg, "Trying to read from STDIN");
         if stdin_consumed {
             panic!("Can not read display content from STDIN, because STDIN was already consumed by options!");
         }
         display_stdin_request(&params)
-    }
-
-    let request = if let Some(text_input) = text_arg {
-        text_request(cfg, cmd, options, text_input)
-    } else if let Some(file_input) = file_arg {
-        file_request(cfg, cmd, options, file_input)
-    } else if let Some(url_input) = url_arg {
-        url_request(cfg, cmd, options, url_input)
-    } else {
-        stdin_request(cfg, cmd, options, stdin_consumed)
     };
+
+    fn equal_path(a: &PathBuf, b: &PathBuf) -> bool {
+        if let Ok(a) = a.canonicalize() {
+            if let Ok(b) = b.canonicalize() {
+                return a == b;
+            }
+        }
+        false
+    }
 
     if cmd.watch { if let Some(file_input) = file_arg {
 
-        let first_result = run_request(cfg, request);
+        // post the request at least one time
+        let first_result = run_request(cfg, request.clone());
         if first_result != 0 {
             return first_result;
         }
 
-        fn run(busy: Arc<AtomicBool>, skipped: Arc<AtomicBool>) {
-            if busy.load(Ordering::Relaxed) {
-                skipped.store(true, Ordering::Relaxed);
-                println!("skip");
-                return;
-            }
-            busy.store(true, Ordering::Relaxed);
-            println!("change");
-
-            // TODO: how to call file_request here?
-            // run_request(cfg, file_request(cfg, cmd, options, file_input));
-            std::thread::sleep(std::time::Duration::from_secs(1));
-
-            busy.store(false, Ordering::Relaxed);
-            if skipped.load(Ordering::Relaxed) {
-                skipped.store(false, Ordering::Relaxed);
-                std::thread::spawn(move || { run(busy.clone(), skipped.clone()); });
-            }
-        }
-
-        fn handler(busy: Arc<AtomicBool>, skipped: Arc<AtomicBool>, res: Result<notify::Event, notify::Error>) {
-            if let Ok(event) = res {
-                if matches!(event.kind, EventKind::Create(_)) || matches!(event.kind, EventKind::Modify(_)) {
-                    std::thread::spawn(move || { run(busy.clone(), skipped.clone()); });
-                }
-            }
-        }
-
+        // prepare local copies for the moving event handling closure
+        let local_cfg = cfg.clone();
+        let test_path = PathBuf::from_str(&file_path).unwrap();
         let busy = Arc::new(AtomicBool::new(false));
         let skipped = Arc::new(AtomicBool::new(false));
+        let t = Arc::new(Mutex::new(SystemTime::now()));
 
         let mut watcher = Box::new(
             RecommendedWatcher::new(
-                move |res| {
-                    handler(busy.clone(), skipped.clone(), res);
+                // event handling closure
+                move |res: Result<notify::Event, notify::Error>| {
+                    // check if event is valid
+                    if let Ok(event) = res {
+                        // check if event describes a create/modify on the target file
+                        if (matches!(event.kind, EventKind::Create(_) | EventKind::Modify(_)))
+                            && event.paths.iter().any(|p| equal_path(p, &test_path))
+                        {
+                            // debounce event with 100ms
+                            let ct = SystemTime::now();
+                            {
+                                let mut t = t.lock().unwrap();
+                                if ct.duration_since(*t).unwrap() < Duration::from_millis(100) {
+                                    return;
+                                }
+                                *t = ct;
+                            }
+
+                            trace!(&local_cfg, "File was {}", match event.kind {
+                                EventKind::Create(_) => "created",
+                                EventKind::Modify(_) => "modified",
+                                _ => "<unexpected event>",
+                            });
+
+                            // create a context with copies of the relevant data for a new thread
+                            let worker = DisplayWorkerContext::new(
+                                local_cfg.clone(), request.clone(),
+                                busy.clone(), skipped.clone()
+                            );
+                            // spawn a new thread to post the display request
+                            worker.spawn();
+                        }
+                    }
                 },
                 notify::Config::default())
                 .unwrap());
+
+        // add the parent directory of the target file to the watcher
         let file_path = Path::new(file_input);
         let dir_path = file_path.parent()
             .expect("Can not watch file without parent directory");
         watcher.watch(dir_path, RecursiveMode::NonRecursive).unwrap();
         println!("Watching...");
 
-        loop { std::thread::sleep(std::time::Duration::from_millis(100)); }
+        loop { sleep(Duration::from_millis(100)); }
         // return 0;
     } }
     run_request(cfg, request)
 }
 
-struct WatchContext {
-    busy: Arc<AtomicBool>,
-    skipped: Arc<AtomicBool>,
-    cfg: CliConfig,
-    cmd: DisplayCommand,
-    file_input: &str,
+#[derive(Clone)]
+struct DisplayWorkerContext {
+    pub cfg: CliConfig,
+    pub busy: Arc<AtomicBool>,
+    pub skipped: Arc<AtomicBool>,
+    pub request: ClientRequest,
+}
+
+impl DisplayWorkerContext {
+    pub fn new(cfg: CliConfig, request: ClientRequest, busy: Arc<AtomicBool>, skipped: Arc<AtomicBool>) -> DisplayWorkerContext {
+        DisplayWorkerContext {
+            cfg,
+            request,
+            busy,
+            skipped,
+        }
+    }
+
+    fn run(&self) {
+        // check if another thread is already busy posting the request
+        // if not, acquire the busy lock
+        if matches!(self.busy.compare_exchange(false, true, Ordering::Acquire, Ordering::Acquire),
+                Err(_)) {
+            // if yes, set a marker for the skipped change
+            self.skipped.store(true, Ordering::Relaxed);
+            return;
+        }
+
+        // post the request
+        trace!(&self.cfg, "Sending request after filesystem event");
+        run_request(&self.cfg, self.request.clone());
+
+        // release the busy lock
+        self.busy.store(false, Ordering::Release);
+
+        // check if a change was skipped
+        // if yes, reset the skipped mark and respawn in a new thread
+        if matches!(self.skipped.compare_exchange(true, false, Ordering::Release, Ordering::Relaxed),
+                Ok(_)) {
+            self.spawn();
+        }
+    }
+
+    pub fn spawn(&self) {
+        // clone the worker context for the new thread
+        let local_ctx = self.clone();
+        // and move it into the thread closure
+        spawn(move || local_ctx.run());
+    }
 }
