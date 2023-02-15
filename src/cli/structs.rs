@@ -1,6 +1,7 @@
 use std::io::{Read, stdin};
 use std::path::{Path};
 use std::fs::{read_to_string};
+use std::process::exit;
 use yaml_rust::{YamlLoader, Yaml, ScanError};
 use regex::{Regex};
 use boomack::client::json::*;
@@ -40,7 +41,10 @@ pub fn parse_kvp_lines(s: &str) -> Option<JsonMap> {
         if line.len() == 0 || line.starts_with("#") { continue; }
         match key_value_pair(line) {
             Some((k, v)) => { result.insert(k, v); },
-            None => { panic!("Failed to parse key-value-pair: {}", line); },
+            None => { 
+                eprintln!("Failed to parse key-value-pair: {}", line);
+                exit(1)
+            },
         }
     }
     Some(result)
@@ -102,7 +106,8 @@ pub fn parse_structure<F>(s: &str,
             match stdin().read_to_string(&mut stdin_str) {
                 Err(err) => {
                     eprintln!("{:?}", err);
-                    panic!("Failed to read from STDIN");
+                    eprintln!("Failed to read from STDIN");
+                    exit(1)
                 },
                 _ => {
                     ext_input = Some(stdin_str);
@@ -110,7 +115,8 @@ pub fn parse_structure<F>(s: &str,
                 }
             }
         } else {
-            panic!("Can not read from STDIN, because STDIN was already consumed!")
+            eprintln!("Can not read from STDIN, because STDIN was already consumed!");
+            exit(1)
         }
     } else if s.len() <= MAX_FILEPATH_LENGTH {
         let path = Path::new(s);
@@ -121,7 +127,8 @@ pub fn parse_structure<F>(s: &str,
                 },
                 Err(err) => {
                     eprintln!("{:?}", err);
-                    panic!("Failed to read file: {:?}", path);
+                    eprintln!("Failed to read file: {:?}", path);
+                    exit(1)
                 }
             };
         }
@@ -143,11 +150,15 @@ pub fn parse_structure<F>(s: &str,
         } else if let Some(err) = err {
             eprintln!("{:?}", err);
         }
-        panic!("Failed to parse YAML/JSON");
+        eprintln!("Failed to parse YAML/JSON");
+        exit(1)
     };
 
     match YamlLoader::load_from_str(input) {
-        Ok(yaml_data) if contains_bad_result(&yaml_data) => panic!("Invalid YAML/JSON"),
+        Ok(yaml_data) if contains_bad_result(&yaml_data) => {
+            eprintln!("Invalid YAML/JSON");
+            exit(1)
+        },
         Ok(yaml_data) if is_just_a_string(&yaml_data) => fallback_from_yaml(None),
         Ok(yaml_data) => merge_layers(yaml_docs_to_json(yaml_data)),
         Err(err) => fallback_from_yaml(Some(err)),

@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::process::exit;
 use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -321,10 +322,12 @@ pub fn dispatch_display_command(cfg: &CliConfig, cmd: &DisplayCommand) -> i32 {
             if url.scheme() != "http" &&
                     url.scheme() != "http" &&
                     url.scheme() != "file" {
-                panic!("Invalid protocol in URL. Allowed: http, https, file.")
+                eprintln!("Invalid protocol in URL. Allowed: http, https, file.");
+                exit(1);
             }
         } else {
-            panic!("Invalid URL: {}", url_input)
+            eprintln!("Invalid URL: {}", url_input);
+            exit(1)
         }
         let content_type = content_type_for_url(cfg, cmd, url_input);
         let params = cmd.to_parameters(options, content_type.as_deref());
@@ -334,7 +337,8 @@ pub fn dispatch_display_command(cfg: &CliConfig, cmd: &DisplayCommand) -> i32 {
         let params = cmd.to_parameters(options, Some("application/octet-stream"));
         trace!(cfg, "Trying to read from STDIN");
         if stdin_consumed {
-            panic!("Can not read display content from STDIN, because STDIN was already consumed by options!");
+            eprintln!("Can not read display content from STDIN, because STDIN was already consumed by options!");
+            exit(1);
         }
         display_stdin_request(&params)
     };

@@ -1,6 +1,7 @@
 use std::path::{Path};
 use std::env::{current_dir};
 use std::error::Error;
+use std::process::exit;
 use clap::{Parser, ArgGroup, Subcommand};
 use termcolor::{ColorChoice};
 use http_types::url::{Url, Host};
@@ -237,7 +238,9 @@ impl CommandLineArgs {
         };
         api_cfg.fill_gaps_with(&Config::from_env());
         if !api_cfg.is_complete() {
-            api_cfg.load_unknown_config_files(&self.config_files);
+            if !api_cfg.load_unknown_config_files(&self.config_files) {
+                exit(1)
+            }
         }
         if !api_cfg.is_complete() {
             api_cfg.load_known_config_files();

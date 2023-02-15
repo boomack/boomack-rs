@@ -1,3 +1,5 @@
+use std::process::exit;
+
 use clap::{Args, Subcommand};
 use serde::Serialize;
 use boomack::client::slots::{
@@ -32,7 +34,10 @@ pub struct SlotIdArguments {
 impl<'l> SlotIdArguments {
     pub fn parse_target(&'l self) -> (Option<&'l str>, &'l str) {
         let (panel_id, slot_id) = parse_location(self.target.as_deref());
-        if matches!(slot_id, None) { panic!("Target location is required"); }
+        if matches!(slot_id, None) {
+            eprintln!("Target location is required");
+            exit(1)
+        }
         (panel_id, slot_id.unwrap())
     }
 }
@@ -55,7 +60,10 @@ pub struct ExportSlotArguments {
 impl<'l> ExportSlotArguments {
     pub fn parse_target(&'l self) -> (Option<&'l str>, &'l str) {
         let (panel_id, slot_id) = parse_location(self.target.as_deref());
-        if matches!(slot_id, None) { panic!("Target location is required"); }
+        if matches!(slot_id, None) { 
+            eprintln!("Target location is required");
+            exit(1)
+        }
         (panel_id, slot_id.unwrap())
     }
     pub fn to_parameters(&'l self) -> SlotExportParameters<'l> {

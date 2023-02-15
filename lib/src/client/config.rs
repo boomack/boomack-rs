@@ -1,4 +1,4 @@
-use std::str::FromStr;
+use std::{str::FromStr};
 use std::iter::IntoIterator;
 use std::path::Path;
 use std::fs::read_to_string;
@@ -257,14 +257,14 @@ impl Config {
                         return true
                     },
                     Err(err) => {
-                        println!("Failed to parse JSON/YAML from: {:?}", path);
-                        println!("{:?}", err);
+                        eprintln!("Failed to parse JSON/YAML from: {:?}", path);
+                        eprintln!("{:?}", err);
                     },
                 }
             },
             Err(err) => {
-                println!("Failed to read text content from: {:?}", path);
-                println!("{:?}", err);
+                eprintln!("Failed to read text content from: {:?}", path);
+                eprintln!("{:?}", err);
             },
         }
         false
@@ -282,15 +282,16 @@ impl Config {
         }
     }
 
-    pub fn load_unknown_config_files<T>(&mut self, paths: T)
+    pub fn load_unknown_config_files<T>(&mut self, paths: T) -> bool
         where T: IntoIterator, T::Item: AsRef<Path>,
             T::IntoIter: DoubleEndedIterator
     {
         for path in paths.into_iter().rev() {
             if !self.load_config_file(path.as_ref()) {
-                panic!("Failed to load config file from: {:?}", path.as_ref());
+                return false
             }
         }
+        return true
     }
 
     pub fn load_known_config_files(&mut self) {
