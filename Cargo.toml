@@ -20,8 +20,8 @@ path = "src/main.rs"
 opt-level = "z" # s: optimize for size, z: also turn of loop vectorization
 lto = true # link time optimizations
 codegen-units = 1
-strip = true # strip symbols from binary
-panic = "abort" # do not show stack trace, using debug symbols
+strip = false # (do not) strip symbols from binary
+panic = "unwind" # unwind/abort (do not) show stack trace, using debug symbols
 
 [dependencies]
 boomack = { version = "0.1", path = "lib" }
