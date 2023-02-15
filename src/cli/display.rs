@@ -317,6 +317,15 @@ pub fn dispatch_display_command(cfg: &CliConfig, cmd: &DisplayCommand) -> i32 {
             display_file_request(&params, file_input)
         }
     } else if let Some(url_input) = url_arg {
+        if let Ok(url) = Url::from_str(url_input) {
+            if url.scheme() != "http" &&
+                    url.scheme() != "http" &&
+                    url.scheme() != "file" {
+                panic!("Invalid protocol in URL. Allowed: http, https, file.")
+            }
+        } else {
+            panic!("Invalid URL: {}", url_input)
+        }
         let content_type = content_type_for_url(cfg, cmd, url_input);
         let params = cmd.to_parameters(options, content_type.as_deref());
         trace!(cfg, "URL request: {}", url_input);
