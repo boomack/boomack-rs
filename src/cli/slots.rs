@@ -21,7 +21,7 @@ pub enum SlotSubCommands {
     Clear(SlotIdArguments),
 
     #[clap(about = "Export slot content to a path on the server")]
-    Export(ExportSlotArguments),
+    Export(SlotExportArguments),
 }
 
 #[derive(Args, Serialize)]
@@ -43,7 +43,7 @@ impl<'l> SlotIdArguments {
 }
 
 #[derive(Args, Serialize)]
-pub struct ExportSlotArguments {
+pub struct SlotExportArguments {
     #[clap(value_name = "TARGET",
         help = "The panel and slot ID, e. g. 'panel-1/main-slot'")]
     target: Option<String>,
@@ -52,15 +52,23 @@ pub struct ExportSlotArguments {
         help = "A relative path in the filesystem of the server to export to")]
     path: Option<String>,
 
+    #[clap(short = 'n', long = "name", value_name = "NAME",
+        help = "A name for the exported HTML file; without extension")]
+    filename: Option<String>,
+
     #[clap(short = 't', long = "theme", value_name = "THEME",
         help = "A theme to use during the export")]
     theme: Option<String>,
+
+    #[clap(short = 'z', long = "zoom", value_name = "ZOOM",
+        help = "A CSS zoom level for the HTML")]
+    zoom: Option<f32>,
 }
 
-impl<'l> ExportSlotArguments {
+impl<'l> SlotExportArguments {
     pub fn parse_target(&'l self) -> (Option<&'l str>, &'l str) {
         let (panel_id, slot_id) = parse_location(self.target.as_deref());
-        if matches!(slot_id, None) { 
+        if matches!(slot_id, None) {
             eprintln!("Target location is required");
             exit(1)
         }
@@ -69,7 +77,9 @@ impl<'l> ExportSlotArguments {
     pub fn to_parameters(&'l self) -> SlotExportParameters<'l> {
         SlotExportParameters {
             path: self.path.as_deref(),
+            name: self.filename.as_deref(),
             theme: self.theme.as_deref(),
+            zoom: self.zoom,
         }
     }
 }

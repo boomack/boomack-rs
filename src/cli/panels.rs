@@ -70,16 +70,26 @@ pub struct PanelExportArguments {
         help = "A relative path in the filesystem of the server to export to")]
     path: Option<String>,
 
+    #[clap(short = 'n', long = "name", value_name = "NAME",
+        help = "A name for the exported HTML file; without extension")]
+    filename: Option<String>,
+
     #[clap(short = 't', long = "theme", value_name = "THEME",
         help = "A theme to use during the export")]
     theme: Option<String>,
+
+    #[clap(short = 'z', long = "zoom", value_name = "ZOOM",
+        help = "A CSS zoom level for the HTML")]
+    zoom: Option<f32>,
 }
 
 impl<'l> PanelExportArguments {
     pub fn to_parameters(&'l self) -> PanelExportParameters<'l> {
         PanelExportParameters {
             path: self.path.as_deref(),
+            name: self.filename.as_deref(),
             theme: self.theme.as_deref(),
+            zoom: self.zoom,
         }
     }
 }

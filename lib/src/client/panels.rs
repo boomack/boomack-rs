@@ -28,15 +28,30 @@ pub fn clear_panel_request(panel_id: Option<&str>) -> ClientRequest {
 
 #[derive(Serialize)]
 pub struct PanelExportParameters<'l> {
-    // pub name: Option<&'l str>,
     pub path: Option<&'l str>,
+    pub name: Option<&'l str>,
     pub theme: Option<&'l str>,
-    // pub zoom: Option<f32>,
+    pub zoom: Option<f32>,
 }
 
 pub fn export_panel_request(panel_id: Option<&str>, p: PanelExportParameters) -> ClientRequest {
     let mut req = ClientRequest::post(format!("panels/{}/export",
         panel_id.unwrap_or("default")));
+    req.set_json_body(to_json_map(&p).unwrap());
+    req
+}
+
+#[derive(Serialize)]
+pub struct AllPanelExportParameters<'l> {
+    pub theme: Option<&'l str>,
+    pub zoom: Option<f32>,
+    pub path: Option<&'l str>,
+}
+
+pub fn export_all_panels_request(p: AllPanelExportParameters)
+    -> ClientRequest
+{
+    let mut req = ClientRequest::post(format!("panels/export"));
     req.set_json_body(to_json_map(&p).unwrap());
     req
 }

@@ -9,10 +9,10 @@ pub fn clear_slot_request(panel_id: Option<&str>, slot_id: &str) -> ClientReques
 
 #[derive(Serialize)]
 pub struct SlotExportParameters<'l> {
-    // pub name: Option<&'l str>,
     pub path: Option<&'l str>,
+    pub name: Option<&'l str>,
     pub theme: Option<&'l str>,
-    // pub zoom: Option<f32>,
+    pub zoom: Option<f32>,
 }
 
 pub fn export_slot_request(panel_id: Option<&str>, slot_id: &str, p: SlotExportParameters) -> ClientRequest {

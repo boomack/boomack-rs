@@ -22,6 +22,7 @@ use self::slots::{ SlotCommandArguments, dispatch_slot_command };
 use self::presets::{ PresetCommandArguments, dispatch_preset_command };
 use self::types::{ TypeCommandArguments, dispatch_type_command };
 use self::actions::{ ActionCommandArguments, dispatch_action_command };
+use self::export::{ ExportCommandArguments, dispatch_export_command };
 
 #[macro_use] mod macros;
 
@@ -302,6 +303,9 @@ pub enum Commands {
 
     #[clap(about = "Manage actions")]
     Action(ActionCommandArguments),
+
+    #[clap(about = "Export to server filesystem")]
+    Export(ExportCommandArguments),
 }
 
 pub fn parse_cli_args() -> CommandLineArgs {
@@ -335,6 +339,7 @@ pub fn dispatch_command(args: &CommandLineArgs, cfg: &CliConfig) -> i32 {
             Commands::Preset(preset_args) => dispatch_preset_command(cfg, &preset_args),
             Commands::Type(type_args) => dispatch_type_command(cfg, &type_args),
             Commands::Action(action_args) => dispatch_action_command(cfg, &action_args),
+            Commands::Export(export_args) => dispatch_export_command(cfg, &export_args),
         }
     } else {
         dispatch_display_command(cfg, &args.get_display_command())
@@ -465,3 +470,4 @@ mod slots;
 mod presets;
 mod types;
 mod actions;
+mod export;
