@@ -27,7 +27,7 @@ pub enum PanelSubCommands {
     Get(PanelIdArguments),
 
     #[clap(about = "Create new panel with given layout")]
-    Add(PanelLayoutUpdateArguments),
+    Add(PanelLayoutAddArguments),
 
     #[clap(name = "layout", about = "Set the layout of a panel")]
     Set(PanelLayoutUpdateArguments),
@@ -47,6 +47,17 @@ pub struct PanelIdArguments {
     #[clap(value_name = "PANEL_ID",
         help = "The ID of the panel; defaults to 'default'")]
     panel_id: Option<String>,
+}
+
+#[derive(Args, Serialize)]
+pub struct PanelLayoutAddArguments {
+    #[clap(value_name = "PANEL_ID",
+        help = "The ID of the panel")]
+    panel_id: String,
+
+    #[clap(value_name = "LAYOUT",
+        help = "A YAML/JSON encoded layout request, a path to a JSON/YAML file, or 'STDIN'")]
+    layout: Option<String>,
 }
 
 #[derive(Args, Serialize)]
@@ -108,7 +119,7 @@ pub fn dispatch_panel_command(cfg: &CliConfig, args: &PanelCommandArguments) -> 
             PanelSubCommands::List => get_panel_ids_request(),
             PanelSubCommands::Get(args) => get_panel_layout_request(args.panel_id.as_deref()),
             PanelSubCommands::Add(args) => set_panel_layout_request(&args.panel_id,
-                load_structure(&args.layout, true, &mut stdin_consumed)),
+                load_structure(&args.layout.as_deref().unwrap_or("{}"), true, &mut stdin_consumed)),
             PanelSubCommands::Set(args) => set_panel_layout_request(&args.panel_id,
                 load_structure(&args.layout, true, &mut stdin_consumed)),
             PanelSubCommands::Export(args) => export_panel_request(args.panel_id.as_deref(),
