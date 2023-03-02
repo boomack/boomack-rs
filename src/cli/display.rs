@@ -237,19 +237,32 @@ fn mime_from_extension(ext: &str) -> Option<Mime> {
     }
 }
 
-fn derive_content_type_from_filename(filename: &str) -> Option<String> {
-    Path::new(filename).extension()
-        .and_then(|file_ext| mime_from_extension(&file_ext.to_string_lossy()))
-        .map(|mime| String::from(HeaderValues::from_iter(mime.to_header_values().unwrap()).as_str()))
+fn derive_content_type_from_filename(cfg: &CliConfig, filename: &str) -> Option<String> {
+    let path = Path::new(filename);
+    let configured_media_type =
+        path.file_name()
+            .and_then(|filename|
+                cfg.api.client.lookup_media_type(&filename.to_string_lossy()));
+    if configured_media_type.is_some() {
+        return configured_media_type
+    }
+
+    let guessed_media_type =
+        path.extension()
+            .and_then(|file_ext|
+                mime_from_extension(&file_ext.to_string_lossy()))
+            .map(|mime|
+                String::from(HeaderValues::from_iter(mime.to_header_values().unwrap()).as_str()));
+    guessed_media_type
 }
 
 fn content_type_for_filename(cfg: &CliConfig, cmd: &DisplayCommand, filename: &str) -> Option<String> {
     match cmd.content_type {
         Some(content_type) => Some(content_type.into()),
         None => {
-            let content_type = derive_content_type_from_filename(filename);
+            let content_type = derive_content_type_from_filename(cfg, filename);
             if let Some(mime) = &content_type {
-                trace!(cfg, "MIME type from file extension: {}", mime);
+                trace!(cfg, "MIME type from filename: {}", mime);
             }
             content_type
         }

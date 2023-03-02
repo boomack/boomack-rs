@@ -238,18 +238,14 @@ impl CommandLineArgs {
             None => None,
         };
         api_cfg.fill_gaps_with(&Config::from_env());
-        if !api_cfg.is_complete() {
-            if !api_cfg.load_unknown_config_files(&self.config_files) {
-                exit(1)
-            }
+        if !api_cfg.load_unknown_config_files(&self.config_files) {
+            exit(1)
         }
-        if !api_cfg.is_complete() {
-            api_cfg.load_known_config_files();
-        }
+        api_cfg.load_known_config_files();
         if self.watch {
             api_cfg.client.retry = None;
         }
-        // println!("ENV: {:?}", Config::from_env());
+        api_cfg.load_default_media_types();
         CliConfig {
             api: api_cfg,
             dry: self.dry,
