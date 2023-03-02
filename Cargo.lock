@@ -251,7 +251,7 @@ dependencies = [
 
 [[package]]
 name = "boomack"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base64 0.21.0",
  "const_format",
@@ -268,7 +268,7 @@ dependencies = [
 
 [[package]]
 name = "boomack-cli"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "atty",
  "boomack",

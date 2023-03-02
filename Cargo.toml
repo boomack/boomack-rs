@@ -1,6 +1,6 @@
 [package]
 name = "boomack-cli"
-version = "0.2.1"
+version = "0.3.0"
 
 authors = ["Tobias Kiertscher <dev@mastersign.de>"]
 description = "CLI client for Boomack"
