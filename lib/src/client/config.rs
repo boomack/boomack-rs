@@ -3,10 +3,15 @@ use std::iter::IntoIterator;
 use std::path::Path;
 use std::fs::read_to_string;
 use std::env::current_dir;
+use debug_ignore::{DebugIgnore};
+use lazy_static::lazy_static;
 use const_format::concatcp;
 use directories::BaseDirs;
 use serde::{Serialize, Deserialize};
 use yaml_rust::{YamlLoader, Yaml};
+use regex::Regex;
+
+use super::default_types::default_media_types;
 
 const DEFAULT_HOST: &str = "localhost";
 const DEFAULT_PORT: u16 = 3000;
@@ -43,16 +48,14 @@ fn lookup_yaml<'t>(data: &'t Yaml, key: &str) -> Option<&'t Yaml> {
 }
 fn lookup_yaml_str(data: &Yaml, key: &str) -> Option<String> {
     lookup_yaml(data, key).and_then(|v| {
-        if let Yaml::String(s) = v
-        {
+        if let Yaml::String(s) = v {
             Some(s.to_string())
         } else { None }
     })
 }
 fn lookup_yaml_u16(data: &Yaml, key: &str) -> Option<u16> {
     lookup_yaml(data, key).and_then(|v| {
-        if let Yaml::Integer(n) = v
-        {
+        if let Yaml::Integer(n) = v {
             if *n >= u16::MIN as i64 && *n <= u16::MAX as i64 {
                 return Some(*n as u16)
             }
@@ -62,8 +65,7 @@ fn lookup_yaml_u16(data: &Yaml, key: &str) -> Option<u16> {
 }
 fn lookup_yaml_u32(data: &Yaml, key: &str) -> Option<u32> {
     lookup_yaml(data, key).and_then(|v| {
-        if let Yaml::Integer(n) = v
-        {
+        if let Yaml::Integer(n) = v {
             if *n >= u32::MIN as i64 && *n <= u32::MAX as i64 {
                 return Some(*n as u32)
             }
@@ -73,8 +75,7 @@ fn lookup_yaml_u32(data: &Yaml, key: &str) -> Option<u32> {
 }
 fn lookup_yaml_f32(data: &Yaml, key: &str) -> Option<f32> {
     lookup_yaml(data, key).and_then(|v| {
-        if let Yaml::Real(s) = v
-        {
+        if let Yaml::Real(s) = v {
             let n = f64::from_str(s);
             if let Ok(n) = n {
                 if n >= f32::MIN as f64 && n <= f32::MAX as f64 {
@@ -94,11 +95,21 @@ pub struct ServerConfig {
 }
 
 #[derive(Debug, PartialEq, Clone, Serialize, Deserialize)]
+pub struct MediaTypeMapping {
+    pub pattern: String,
+    pub media_type: String,
+    pub re: String,
+}
+
+#[derive(Debug, PartialEq, Clone, Serialize, Deserialize)]
 pub struct ClientConfig {
     pub format: Option<String>,
     pub timeout: Option<f32>,
     pub retry: Option<u32>,
     pub token: Option<String>,
+
+    #[serde(skip)]
+    pub types: DebugIgnore<Vec<MediaTypeMapping>>,
 }
 
 #[derive(Debug, PartialEq, Clone, Serialize, Deserialize)]
@@ -132,10 +143,7 @@ impl ServerConfig {
             url: lookup_yaml_str(data, "url"),
         }
     }
-    pub fn is_complete(&self) -> bool {
-        return matches!(self.url, Some(_)) ||
-            (matches!(self.host, Some(_)) && matches!(self.port, Some(_)))
-    }
+
     pub fn fill_gaps_with(&mut self, other: &ServerConfig) {
         fill_gap(&mut self.host, &other.host);
         fill_gap(&mut self.port, &other.port);
@@ -153,6 +161,35 @@ impl ServerConfig {
     }
 }
 
+lazy_static! {
+    static ref ESCAPE_RE: Regex = Regex::new(r"[.*+?^${}()|\[\]\\]").unwrap();
+}
+
+impl MediaTypeMapping {
+    pub fn new(pattern: &str, media_type: &str) -> MediaTypeMapping {
+        MediaTypeMapping {
+            pattern: String::from(pattern),
+            media_type: String::from(media_type),
+            re: format!("^(?i){}$",
+                    ESCAPE_RE.replace_all(pattern, "\\$0")
+                        .replace("\\*", ".*")
+                        .replace("\\?", ".")),
+        }
+    }
+    pub fn from(key: &Yaml, value: &Yaml) -> Option<MediaTypeMapping> {
+        if let Yaml::String(k) = key {
+            if let Yaml::String(v) = value {
+                return Some(MediaTypeMapping::new(k, v))
+            }
+        }
+        None
+    }
+    pub fn is_match(&self, filename: &str) -> bool {
+        let re = Regex::new(&self.re).unwrap();
+        re.is_match(filename)
+    }
+}
+
 impl ClientConfig {
     const ENV_PREFIX: &'static str = concatcp!(ENV_PREFIX, "CLIENT_");
 
@@ -162,6 +199,7 @@ impl ClientConfig {
             timeout: None,
             retry: None,
             token: None,
+            types: Vec::new().into(),
         }
     }
     fn from_env() -> ClientConfig {
@@ -172,32 +210,59 @@ impl ClientConfig {
             retry: std::env::var(concatcp!(ClientConfig::ENV_PREFIX, "RETRY")).ok()
                 .and_then(|v| u32::from_str(&v).ok()),
             token: std::env::var(concatcp!(ClientConfig::ENV_PREFIX, "TOKEN")).ok(),
+            types: Vec::new().into(),
         }
     }
     fn from_yaml(data: &Yaml) -> ClientConfig {
+        let mut types = Vec::new();
+        lookup_yaml(data, "types").map(|m| {
+            if let Yaml::Hash(map) = m {
+                for (k, v) in map {
+                    if let Some(mtm) = MediaTypeMapping::from(&k, &v) {
+                        types.push(mtm);
+                    }
+                }
+            }
+        });
+
         ClientConfig {
             format: lookup_yaml_str(data, "format"),
             timeout: lookup_yaml_f32(data, "timeout"),
             retry: lookup_yaml_u32(data, "retry"),
             token: lookup_yaml_str(data, "token"),
+            types: types.into(),
         }
     }
-    fn is_complete(&self) -> bool {
-        return matches!(self.format, Some(_))
-            && matches!(self.timeout, Some(_))
-            && matches!(self.retry, Some(_))
-            && matches!(self.token, Some(_))
+
+    fn fill_gaps_with_media_types(&mut self, types: &Vec<MediaTypeMapping>) {
+        for mtm in types {
+            if !self.types.iter().any(|mtm2| mtm.pattern.eq(&mtm2.pattern)) {
+                self.types.push(mtm.clone());
+            }
+        }
     }
+
     fn fill_gaps_with(&mut self, other: &ClientConfig) {
         fill_gap(&mut self.format, &other.format);
         fill_gap(&mut self.timeout, &other.timeout);
         fill_gap(&mut self.retry, &other.retry);
         fill_gap(&mut self.token, &other.token);
+        self.fill_gaps_with_media_types(&other.types);
+    }
+
+    pub fn load_default_media_types(&mut self) {
+        self.fill_gaps_with_media_types(&default_media_types());
     }
 
     pub fn get_format(&self) -> String { with_def(&self.format, DEFAULT_FORMAT) }
     pub fn get_timeout(&self) -> f32 { self.timeout.unwrap_or(DEFAULT_TIMEOUT) }
     pub fn get_retry(&self) -> u32 { self.retry.unwrap_or(DEFAULT_RETRY) }
+
+    pub fn lookup_media_type(&self, filename: &str) -> Option<String> {
+        self.types.iter()
+            .find(|mtm| mtm.is_match(filename))
+            .map(|mtm| mtm.media_type.clone())
+    }
 }
 
 impl Config {
@@ -231,12 +296,6 @@ impl Config {
             server: server.unwrap_or_else(ServerConfig::new),
             client: client.unwrap_or_else(ClientConfig::new),
         }
-    }
-
-
-    pub fn is_complete(&self) -> bool {
-        return self.server.is_complete()
-            && self.client.is_complete()
     }
 
     pub fn fill_gaps_with(&mut self, other: &Config) {
@@ -311,5 +370,9 @@ impl Config {
         if let Some(home_dir) = &home_dir {
             self.load_config_file_any_ext(&home_dir.join(USER_SERVER_CONFIG_FILE));
         }
+    }
+
+    pub fn load_default_media_types(&mut self) {
+        self.client.load_default_media_types();
     }
 }

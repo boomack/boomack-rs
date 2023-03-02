@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 use super::json::*;
 use super::api::*;
+use base64::prelude::*;
 
 pub struct DisplayParameters<'l> {
     pub panel: Option<&'l str>,
@@ -65,7 +66,7 @@ fn build_stream_display_request(p: &DisplayParameters) -> ClientRequest {
     req.set_header("Content-Type", p.content_type.unwrap_or("application/octet-stream"));
     if !p.options.is_empty() {
         let json_options = serde_json::to_string(&p.options).unwrap();
-        let b64_options = base64::encode(json_options);
+        let b64_options = BASE64_STANDARD.encode(json_options);
         req.set_header("X-Boomack-Options", b64_options);
     }
     req
