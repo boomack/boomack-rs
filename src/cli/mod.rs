@@ -64,7 +64,7 @@ pub struct CommandLineArgs {
 
     #[clap(long = "config",
            help = "One or more paths to configuration files",
-           takes_value = true, multiple_values = true, multiple_occurrences = true)]
+           num_args = 1..)]
     pub config_files: Vec<String>,
 
     #[clap(long = "token",
@@ -73,27 +73,27 @@ pub struct CommandLineArgs {
 
     #[clap(long = "format",
            help = "Preferred format for output",
-           possible_values = ["text", "json", "html"])]
+           value_parser = ["text", "json", "html"])]
     pub format: Option<String>,
 
     #[clap(long = "dry",
            help = "Do not send, but print the HTTP request as plain text",
-           takes_value = false)]
+           num_args = 0)]
     pub dry: bool,
 
     #[clap(long = "curl",
            help = "Do not send, but print the request in cURL syntax",
-           takes_value = false)]
+           num_args = 0)]
     pub curl: bool,
 
     #[clap(long = "no-color",
            help = "Do not use colors, when printing request with --dry or --curl",
-           takes_value = false)]
+           num_args = 0)]
     pub no_color: bool,
 
     #[clap(long = "verbose",
            help = "Display additional output",
-           takes_value = false)]
+           num_args = 0)]
     pub verbose: bool,
 
     #[clap(subcommand)]
@@ -128,14 +128,14 @@ pub struct CommandLineArgs {
     #[clap(long = "no-file-url",
            help_heading = "DISPLAY OPTIONS",
            help = "Prevents passing a file:// URL in case a file is displayed and the server is localhost",
-           takes_value = false)]
+           num_args = 0)]
     no_file_url: bool,
 
     #[clap(id = "watch", short = 'w', long = "watch",
            help_heading = "DISPLAY OPTIONS",
            help = "Watch the file and display content on change",
            requires = "file-input",
-           takes_value = false)]
+           num_args = 0)]
     pub watch: bool,
 
     #[clap(short = 't', long = "type", value_name = "MIME_TYPE",
@@ -146,25 +146,25 @@ pub struct CommandLineArgs {
     #[clap(short = 'x', long = "extend", value_name = "POSITION",
            help_heading = "DISPLAY OPTIONS",
            help = "Position where to add to existing content in the target slot",
-           possible_values = ["start", "end"])]
+           value_parser = ["start", "end"])]
     extend: Option<String>,
 
     #[clap(long = "prepend",
            help_heading = "DISPLAY OPTIONS",
            help = "Same as --extend start",
-           takes_value = false)]
+           num_args = 0)]
     prepend: bool,
 
     #[clap(long = "append",
            help_heading = "DISPLAY OPTIONS",
            help = "Same as --extend end",
-           takes_value = false)]
+           num_args = 0)]
     append: bool,
 
     #[clap(short = 'c', long ="cache", value_name = "MODE",
            help_heading = "DISPLAY OPTIONS",
            help = "Specifies the intended caching on the server",
-           possible_values = ["auto", "memory", "file"])]
+           value_parser = ["auto", "memory", "file"])]
     cache: Option<String>,
 
     #[clap(short = 'e', long = "embed",
@@ -172,31 +172,31 @@ pub struct CommandLineArgs {
            help = "A switch to state the intention, \
                    that the media content should be embedded \
                    into the HTML and not referenced as a resource",
-           takes_value = false)]
+           num_args = 0)]
     embed : bool,
 
     #[clap(short = 'p', long = "presets", value_name = "PRESET",
            help_heading = "DISPLAY OPTIONS",
            help = "One or more IDs of presets to apply",
-           takes_value = true, multiple_values = true, multiple_occurrences = true)]
+           num_args = 1..)]
     presets: Vec<String>,
 
     #[clap(short = 'o', long = "options", value_name="OPTION",
            help_heading = "DISPLAY OPTIONS",
            help = "Options as key=value pair(s) or as a YAML map",
-           takes_value = true, multiple_values = true, multiple_occurrences = true)]
+           num_args = 1..)]
     options: Vec<String>,
 
     // #[clap(short = 'r', long = "raw",
     //        help_heading = "DISPLAY OPTIONS",
     //        help = "Send content directly as JSON request. Ignores all options but --string and --file.",
-    //        takes_value = false)]
+    //        num_args = 0)]
     // raw: bool,
 
     #[clap(long = "debug",
            help_heading = "DISPLAY OPTIONS",
            help = "Display debug information instead of the actual media item",
-           takes_value = false)]
+           num_args = 0)]
     debug: bool,
 
     // ---------------------------------------

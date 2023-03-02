@@ -54,13 +54,13 @@ pub struct DisplaySubCommandArguments {
 
     #[clap(long = "no-file-url",
            help = "Prevents passing a file:// URL in case a file is displayed and the server is localhost",
-           takes_value = false)]
+           num_args = 0)]
     pub no_file_url: bool,
 
     #[clap(id = "watch", short = 'w', long = "watch",
            help = "Watch the file and display content on change",
            requires = "file-input",
-           takes_value = false)]
+           num_args = 0)]
     pub watch: bool,
 
     #[clap(short = 't', long = "type", value_name = "MIME_TYPE",
@@ -69,49 +69,49 @@ pub struct DisplaySubCommandArguments {
 
     #[clap(short = 'x', long = "extend", value_name = "POSITION",
            help = "Position where to add to existing content in the target slot",
-           possible_values = ["start", "end"])]
+           value_parser = ["start", "end"])]
     pub extend: Option<String>,
 
     #[clap(long = "prepend",
            help = "Same as --extend start",
-           takes_value = false)]
+           num_args = 0)]
     pub prepend: bool,
 
     #[clap(long = "append",
            help = "Same as --extend end",
-           takes_value = false)]
+           num_args = 0)]
     pub append: bool,
 
     #[clap(short = 'c', long ="cache", value_name = "MODE",
            help = "Specifies the intended caching on the server",
-           possible_values = ["auto", "memory", "file"])]
+           value_parser = ["auto", "memory", "file"])]
     pub cache: Option<String>,
 
     #[clap(short = 'e', long = "embed",
            help = "A switch to state the intention, \
                    that the media content should be embedded \
                    into the HTML and not referenced as a resource",
-           takes_value = false)]
+           num_args = 0)]
     pub embed : bool,
 
     #[clap(short = 'p', long = "presets", value_name = "PRESET",
            help = "One or more IDs of presets to apply",
-           takes_value = true, multiple_values = true, multiple_occurrences = true)]
+           num_args = 1..)]
     pub presets: Vec<String>,
 
     #[clap(short = 'o', long = "options", value_name="OPTION",
            help = "Options as key=value pair(s) or as a YAML map",
-           takes_value = true, multiple_values = true, multiple_occurrences = true)]
+           num_args = 1..)]
     pub options: Vec<String>,
 
     // #[clap(short = 'r', long = "raw",
     //        help = "Send content directly as JSON request. Ignores all options but --string and --file.",
-    //        takes_value = false)]
+    //        num_args = 0)]
     // pub raw: bool,
 
     #[clap(long = "debug",
            help = "Display debug information instead of the actual media item",
-           takes_value = false)]
+           num_args = 0)]
     pub debug: bool,
 }
 
