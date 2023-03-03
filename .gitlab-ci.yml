@@ -35,6 +35,7 @@ stages:
     - apt-get install -y lftp
   script:
     - gzip --best ${BINARY_NAME}_${TARGET}${EXT}
+    - sha256sum ${BINARY_NAME}_${TARGET}${EXT}.gz > ${BINARY_NAME}_${TARGET}${EXT}.gz.sha256
     - >
       echo "Uploading ${BINARY_NAME}_${TARGET}${EXT}.gz ${CI_COMMIT_TAG}
       to ${DOWNLOAD_FTP_USER}@${DOWNLOAD_FTP_HOST}"
@@ -44,6 +45,7 @@ stages:
       -e "set ssl:verify-certificate false;
       mkdir -p /boom/${CI_COMMIT_TAG};
       put ${BINARY_NAME}_${TARGET}${EXT}.gz -o /boom/${CI_COMMIT_TAG}/;
+      put ${BINARY_NAME}_${TARGET}${EXT}.gz.sha256 -o /boom/${CI_COMMIT_TAG}/;
       quit"
       ${DOWNLOAD_FTP_HOST}
 
