@@ -333,7 +333,7 @@ pub fn dispatch_display_command(cfg: &CliConfig, cmd: &DisplayCommand) -> i32 {
     } else if let Some(url_input) = url_arg {
         if let Ok(url) = Url::from_str(url_input) {
             if url.scheme() != "http" &&
-                    url.scheme() != "http" &&
+                    url.scheme() != "https" &&
                     url.scheme() != "file" {
                 eprintln!("Invalid protocol in URL. Allowed: http, https, file.");
                 exit(1);
