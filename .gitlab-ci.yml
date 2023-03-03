@@ -1,5 +1,7 @@
 default:
   image: mastersign/docker-rust-cross:latest
+  # Runners with the tag cross-rs must allow only one concurrent job
+  # otherwise the builds conflict with each other
   tags: ['cross-rs']
 
 variables:
@@ -7,20 +9,14 @@ variables:
   EXT: ''
 
 stages:
-  - build-gnu-x86
-  - build-gnu-x64
-  - build-musl-x64
-  - build-arm
-  - build-arm-v7
-  - build-win-x86
-  - build-win-x64
-  - build-android-aarch64
-  - build-gnu-aarch64
-  - build-musl-aarch64
+  - build
+  - deploy
 
 .cross-build-template: &cross-build
+  stage: build
   rules:
-    - if: $CI_COMMIT_REF_NAME == "build"
+    - if: $CI_COMMIT_BRANCH == "build" || $CI_COMMIT_TAG
+  resource_group: cross  # prevent parallel cross builds
   script:
     - rustc --version
     - cross build --release --target ${TARGET}
@@ -29,64 +25,136 @@ stages:
     paths:
       - ${BINARY_NAME}_${TARGET}${EXT}
 
+.deploy-template: &deploy
+  stage: deploy
+  image: debian:11
+  rules:
+    - if: $CI_COMMIT_TAG
+  before_script:
+    - apt-get update
+    - apt-get install -y lftp
+  script:
+    - gzip --best ${BINARY_NAME}_${TARGET}${EXT}
+    - >
+      echo "Uploading ${BINARY_NAME}_${TARGET}${EXT}.gz ${CI_COMMIT_TAG}
+      to ${DOWNLOAD_FTP_USER}@${DOWNLOAD_FTP_HOST}"
+    - >
+      lftp --norc
+      -u ${DOWNLOAD_FTP_USER},${DOWNLOAD_FTP_PASSWORD}
+      -e "set ssl:verify-certificate false;
+      mkdir -p /boom/${CI_COMMIT_TAG};
+      put ${BINARY_NAME}_${TARGET}${EXT}.gz -o /boom/${CI_COMMIT_TAG}/;
+      quit"
+      ${DOWNLOAD_FTP_HOST}
+
 build-i686-unknown-linux-gnu:
-  stage: build-gnu-x86
   <<: *cross-build
   variables:
     TARGET: i686-unknown-linux-gnu
 
+deploy-i686-unknown-linux-gnu:
+  <<: *deploy
+  needs: [build-i686-unknown-linux-gnu]
+  variables:
+    TARGET: i686-unknown-linux-gnu
+
 build-x86_64-unknown-linux-gnu:
-  stage: build-gnu-x64
   <<: *cross-build
   variables:
     TARGET: x86_64-unknown-linux-gnu
 
+deploy-x86_64-unknown-linux-gnu:
+  <<: *deploy
+  needs: [build-x86_64-unknown-linux-gnu]
+  variables:
+    TARGET: x86_64-unknown-linux-gnu
+
 build-x86_64-unknown-linux-musl:
-  stage: build-musl-x64
   <<: *cross-build
   variables:
     TARGET: x86_64-unknown-linux-musl
 
+deploy-x86_64-unknown-linux-musl:
+  <<: *deploy
+  needs: [build-x86_64-unknown-linux-musl]
+  variables:
+    TARGET: x86_64-unknown-linux-musl
+
 build-arm-unknown-linux-gnueabihf:
-  stage: build-arm
   <<: *cross-build
   variables:
     TARGET: arm-unknown-linux-gnueabihf
 
+deploy-arm-unknown-linux-gnueabihf:
+  <<: *deploy
+  needs: [build-arm-unknown-linux-gnueabihf]
+  variables:
+    TARGET: arm-unknown-linux-gnueabihf
+
 build-armv7-unknown-linux-gnueabihf:
-  stage: build-arm-v7
   <<: *cross-build
   variables:
     TARGET: armv7-unknown-linux-gnueabihf
 
+deploy-armv7-unknown-linux-gnueabihf:
+  <<: *deploy
+  needs: [build-armv7-unknown-linux-gnueabihf]
+  variables:
+    TARGET: armv7-unknown-linux-gnueabihf
+
 # build-i686-pc-windows-gnu:
-#   stage: build-win-x86
 #   <<: *cross-build
 #   variables:
 #     TARGET: i686-pc-windows-gnu
 #     EXT: .exe
 
+# deploy-i686-pc-windows-gnu:
+#   <<: *deploy
+#   needs: [build-i686-pc-windows-gnu]
+#   variables:
+#     TARGET: i686-pc-windows-gnu
+
 # build-x86_64-pc-windows-gnu:
-#   stage: build-win-x64
 #   <<: *cross-build
 #   variables:
 #     TARGET: x86_64-pc-windows-gnu
 #     EXT: .exe
 
-# build-aarch64-linux-android:
-#   stage: build-android-aarch64
-#   <<: *cross-build
+# deploy-x86_64-pc-windows-gnu:
+#   <<: *deploy
+#   needs: [build-x86_64-pc-windows-gnu]
 #   variables:
-#     TARGET: aarch64-linux-android
+#     TARGET: x86_64-pc-windows-gnu
+
+build-aarch64-linux-android:
+  <<: *cross-build
+  variables:
+    TARGET: aarch64-linux-android
+
+deploy-aarch64-linux-android:
+  <<: *deploy
+  needs: [build-aarch64-linux-android]
+  variables:
+    TARGET: aarch64-linux-android
 
 # build-aarch64-unknown-linux-gnu:
-#   stage: build-gnu-aarch64
 #   <<: *cross-build
 #   variables:
 #     TARGET: aarch64-unknown-linux-gnu
 
+# deploy-aarch64-unknown-linux-gnu:
+#   <<: *deploy
+#   needs: [build-aarch64-unknown-linux-gnu]
+#   variables:
+#     TARGET: aarch64-unknown-linux-gnu
+
 # build-aarch64-unknown-linux-musl:
-#   stage: build-musl-aarch64
 #   <<: *cross-build
+#   variables:
+#     TARGET: aarch64-unknown-linux-musl
+
+# deploy-aarch64-unknown-linux-musl:
+#   <<: *deploy
+#   needs: [build-aarch64-unknown-linux-musl]
 #   variables:
 #     TARGET: aarch64-unknown-linux-musl
