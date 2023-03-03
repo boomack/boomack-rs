@@ -1,4 +1,5 @@
-use std::{str::FromStr};
+use std::cmp::Ordering;
+use std::str::FromStr;
 use std::iter::IntoIterator;
 use std::path::Path;
 use std::fs::read_to_string;
@@ -94,7 +95,7 @@ pub struct ServerConfig {
     pub url: Option<String>,
 }
 
-#[derive(Debug, PartialEq, Clone, Serialize, Deserialize)]
+#[derive(Debug, Eq, Clone, Serialize, Deserialize)]
 pub struct MediaTypeMapping {
     pub pattern: String,
     pub media_type: String,
@@ -168,7 +169,7 @@ lazy_static! {
 impl MediaTypeMapping {
     pub fn new(pattern: &str, media_type: &str) -> MediaTypeMapping {
         MediaTypeMapping {
-            pattern: String::from(pattern),
+            pattern: pattern.to_lowercase(),
             media_type: String::from(media_type),
             re: format!("^(?i){}$",
                     ESCAPE_RE.replace_all(pattern, "\\$0")
@@ -187,6 +188,36 @@ impl MediaTypeMapping {
     pub fn is_match(&self, filename: &str) -> bool {
         let re = Regex::new(&self.re).unwrap();
         re.is_match(filename)
+    }
+    fn priority_value(&self) -> u8 {
+        if self.pattern.contains("*") { 2 }
+        else if self.pattern.contains("?") { 1 }
+        else { 0 }
+    }
+}
+impl PartialEq for MediaTypeMapping {
+    fn eq(&self, other: &Self) -> bool {
+        self.pattern.eq(&other.pattern)
+    }
+}
+impl Ord for MediaTypeMapping {
+    fn cmp(&self, other: &Self) -> Ordering {
+        let priority_ord = self.priority_value().cmp(&other.priority_value());
+        if !matches!(priority_ord, Ordering::Equal) {
+            priority_ord
+        } else {
+            let length_ord = self.pattern.len().cmp(&other.pattern.len()).reverse();
+            if !matches!(length_ord, Ordering::Equal) {
+                length_ord
+            } else {
+                self.pattern.cmp(&other.pattern)
+            }
+        }
+    }
+}
+impl PartialOrd for MediaTypeMapping {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
     }
 }
 
@@ -252,6 +283,10 @@ impl ClientConfig {
 
     pub fn load_default_media_types(&mut self) {
         self.fill_gaps_with_media_types(&default_media_types());
+    }
+
+    pub fn prepare_media_types_for_lookup(&mut self) {
+        self.types.sort_unstable();
     }
 
     pub fn get_format(&self) -> String { with_def(&self.format, DEFAULT_FORMAT) }
@@ -374,5 +409,6 @@ impl Config {
 
     pub fn load_default_media_types(&mut self) {
         self.client.load_default_media_types();
+        self.client.prepare_media_types_for_lookup();
     }
 }
