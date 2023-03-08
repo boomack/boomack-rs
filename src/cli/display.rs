@@ -94,25 +94,29 @@ pub struct DisplaySubCommandArguments {
            num_args = 0)]
     pub embed : bool,
 
-    #[clap(short = 'p', long = "presets", value_name = "PRESET",
-           help = "One or more IDs of presets to apply",
-           num_args = 1..)]
-    pub presets: Vec<String>,
-
-    #[clap(short = 'o', long = "options", value_name="OPTION",
-           help = "Options as key=value pair(s) or as a YAML map",
-           num_args = 1..)]
-    pub options: Vec<String>,
-
-    // #[clap(short = 'r', long = "raw",
-    //        help = "Send content directly as JSON request. Ignores all options but --string and --file.",
-    //        num_args = 0)]
-    // pub raw: bool,
+    #[clap(long = "title", value_name = "TITLE",
+           help = "A title for the content")]
+    pub title: Option<String>,
 
     #[clap(long = "debug",
            help = "Display debug information instead of the actual media item",
            num_args = 0)]
     pub debug: bool,
+
+    #[clap(short = 'o', long = "options", value_name="OPTION",
+           help = "Display options as key=value pair(s), or a YAML/JSON map, or a filename, or STDIN",
+           num_args = 1..)]
+    pub options: Vec<String>,
+
+    #[clap(short = 'p', long = "presets", value_name = "PRESET",
+           help = "One or more IDs of presets to apply",
+           num_args = 1..)]
+    pub presets: Vec<String>,
+
+    // #[clap(short = 'r', long = "raw",
+    //        help = "Send content directly as JSON request. Ignores all options but --string and --file.",
+    //        num_args = 0)]
+    // pub raw: bool,
 }
 
 impl DisplaySubCommandArguments {
@@ -131,9 +135,10 @@ impl DisplaySubCommandArguments {
             append: self.append,
             cache: self.cache.as_deref(),
             embed: self.embed,
-            presets: self.presets.iter().map(|x| x.as_ref()).collect(),
-            options: self.options.iter().map(|x| x.as_ref()).collect(),
+            title: self.title.as_deref(),
             debug: self.debug,
+            options: self.options.iter().map(|x| x.as_ref()).collect(),
+            presets: self.presets.iter().map(|x| x.as_ref()).collect(),
         }
     }
 }
@@ -152,6 +157,7 @@ pub struct DisplayCommand<'l> {
     pub append: bool,
     pub cache: Option<&'l str>,
     pub embed : bool,
+    pub title: Option<&'l str>,
     pub presets: Vec<&'l str>,
     pub options: Vec<&'l str>,
     // pub raw: bool,
@@ -204,6 +210,7 @@ impl<'l> DisplayCommand<'l> {
             panel,
             slot,
             content_type: self.content_type.or(default_content_type),
+            title: self.title,
             presets: self.presets.clone(),
             options,
         }

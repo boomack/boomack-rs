@@ -24,7 +24,7 @@ strip = false # (do not) strip symbols from binary
 panic = "unwind" # unwind/abort (do not) show stack trace, using debug symbols
 
 [dependencies]
-boomack = { version = "0.3", path = "lib" }
+boomack = { version = "0.3.1", path = "lib" }
 regex = "1"
 clap = { version = "4", features = ["derive", "unicode", "wrap_help"] }
 sysinfo = "0.28"

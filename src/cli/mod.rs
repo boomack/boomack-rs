@@ -175,29 +175,34 @@ pub struct CommandLineArgs {
            num_args = 0)]
     embed : bool,
 
-    #[clap(short = 'p', long = "presets", value_name = "PRESET",
+    #[clap(long = "title", value_name = "TITLE",
            help_heading = "DISPLAY OPTIONS",
-           help = "One or more IDs of presets to apply",
-           num_args = 1..)]
-    presets: Vec<String>,
-
-    #[clap(short = 'o', long = "options", value_name="OPTION",
-           help_heading = "DISPLAY OPTIONS",
-           help = "Options as key=value pair(s) or as a YAML map",
-           num_args = 1..)]
-    options: Vec<String>,
-
-    // #[clap(short = 'r', long = "raw",
-    //        help_heading = "DISPLAY OPTIONS",
-    //        help = "Send content directly as JSON request. Ignores all options but --string and --file.",
-    //        num_args = 0)]
-    // raw: bool,
+           help = "A title for the content")]
+    pub title: Option<String>,
 
     #[clap(long = "debug",
            help_heading = "DISPLAY OPTIONS",
            help = "Display debug information instead of the actual media item",
            num_args = 0)]
     debug: bool,
+
+    #[clap(short = 'o', long = "options", value_name="OPTION",
+           help_heading = "DISPLAY OPTIONS",
+           help = "Display options as key=value pair(s), or a YAML/JSON map, or a filename, or STDIN",
+           num_args = 1..)]
+    options: Vec<String>,
+
+    #[clap(short = 'p', long = "presets", value_name = "PRESET",
+           help_heading = "DISPLAY OPTIONS",
+           help = "One or more IDs of presets to apply",
+           num_args = 1..)]
+    presets: Vec<String>,
+
+    // #[clap(short = 'r', long = "raw",
+    //        help_heading = "DISPLAY OPTIONS",
+    //        help = "Send content directly as JSON request. Ignores all options but --string and --file.",
+    //        num_args = 0)]
+    // raw: bool,
 
     // ---------------------------------------
 }
@@ -270,9 +275,10 @@ impl CommandLineArgs {
             append: self.append,
             cache: self.cache.as_deref(),
             embed: self.embed,
-            presets: self.presets.iter().map(|x| x.as_ref()).collect(),
-            options: self.options.iter().map(|x| x.as_ref()).collect(),
+            title: self.title.as_deref(),
             debug: self.debug,
+            options: self.options.iter().map(|x| x.as_ref()).collect(),
+            presets: self.presets.iter().map(|x| x.as_ref()).collect(),
         }
     }
 }
