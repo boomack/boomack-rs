@@ -11,6 +11,7 @@ variables:
 stages:
   - build
   - deploy
+  - deploy-latest
 
 .cross-build-template: &cross-build
   stage: build
@@ -49,6 +50,29 @@ stages:
       quit"
       ${DOWNLOAD_FTP_HOST}
 
+.deploy-latest-template: &deploy-latest
+  <<: *deploy
+  stage: deploy-latest
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: manual
+      allow_failure: true
+  script:
+    - gzip --best ${BINARY_NAME}_${TARGET}${EXT}
+    - sha256sum ${BINARY_NAME}_${TARGET}${EXT}.gz > ${BINARY_NAME}_${TARGET}${EXT}.gz.sha256
+    - >
+      echo "Uploading ${BINARY_NAME}_${TARGET}${EXT}.gz ${CI_COMMIT_TAG}
+      as latest to ${DOWNLOAD_FTP_USER}@${DOWNLOAD_FTP_HOST}"
+    - >
+      lftp --norc
+      -u ${DOWNLOAD_FTP_USER},${DOWNLOAD_FTP_PASSWORD}
+      -e "set ssl:verify-certificate false;
+      mkdir -p /boom/latest;
+      put ${BINARY_NAME}_${TARGET}${EXT}.gz -o /boom/latest/;
+      put ${BINARY_NAME}_${TARGET}${EXT}.gz.sha256 -o /boom/latest/;
+      quit"
+      ${DOWNLOAD_FTP_HOST}
+
 build-i686-unknown-linux-gnu:
   <<: *cross-build
   variables:
@@ -56,6 +80,12 @@ build-i686-unknown-linux-gnu:
 
 deploy-i686-unknown-linux-gnu:
   <<: *deploy
+  needs: [build-i686-unknown-linux-gnu]
+  variables:
+    TARGET: i686-unknown-linux-gnu
+
+deploy-latest-i686-unknown-linux-gnu:
+  <<: *deploy-latest
   needs: [build-i686-unknown-linux-gnu]
   variables:
     TARGET: i686-unknown-linux-gnu
@@ -71,6 +101,12 @@ deploy-x86_64-unknown-linux-gnu:
   variables:
     TARGET: x86_64-unknown-linux-gnu
 
+deploy-latest-x86_64-unknown-linux-gnu:
+  <<: *deploy-latest
+  needs: [build-x86_64-unknown-linux-gnu]
+  variables:
+    TARGET: x86_64-unknown-linux-gnu
+
 build-x86_64-unknown-linux-musl:
   <<: *cross-build
   variables:
@@ -78,6 +114,12 @@ build-x86_64-unknown-linux-musl:
 
 deploy-x86_64-unknown-linux-musl:
   <<: *deploy
+  needs: [build-x86_64-unknown-linux-musl]
+  variables:
+    TARGET: x86_64-unknown-linux-musl
+
+deploy-latest-x86_64-unknown-linux-musl:
+  <<: *deploy-latest
   needs: [build-x86_64-unknown-linux-musl]
   variables:
     TARGET: x86_64-unknown-linux-musl
@@ -93,6 +135,12 @@ deploy-arm-unknown-linux-gnueabihf:
   variables:
     TARGET: arm-unknown-linux-gnueabihf
 
+deploy-latest-arm-unknown-linux-gnueabihf:
+  <<: *deploy-latest
+  needs: [build-arm-unknown-linux-gnueabihf]
+  variables:
+    TARGET: arm-unknown-linux-gnueabihf
+
 build-armv7-unknown-linux-gnueabihf:
   <<: *cross-build
   variables:
@@ -100,6 +148,12 @@ build-armv7-unknown-linux-gnueabihf:
 
 deploy-armv7-unknown-linux-gnueabihf:
   <<: *deploy
+  needs: [build-armv7-unknown-linux-gnueabihf]
+  variables:
+    TARGET: armv7-unknown-linux-gnueabihf
+
+deploy-latest-armv7-unknown-linux-gnueabihf:
+  <<: *deploy-latest
   needs: [build-armv7-unknown-linux-gnueabihf]
   variables:
     TARGET: armv7-unknown-linux-gnueabihf
@@ -116,6 +170,12 @@ deploy-armv7-unknown-linux-gnueabihf:
 #   variables:
 #     TARGET: i686-pc-windows-gnu
 
+# deploy-latest-i686-pc-windows-gnu:
+#   <<: *deploy-latest
+#   needs: [build-i686-pc-windows-gnu]
+#   variables:
+#     TARGET: i686-pc-windows-gnu
+
 # build-x86_64-pc-windows-gnu:
 #   <<: *cross-build
 #   variables:
@@ -124,6 +184,12 @@ deploy-armv7-unknown-linux-gnueabihf:
 
 # deploy-x86_64-pc-windows-gnu:
 #   <<: *deploy
+#   needs: [build-x86_64-pc-windows-gnu]
+#   variables:
+#     TARGET: x86_64-pc-windows-gnu
+
+# deploy-latest-x86_64-pc-windows-gnu:
+#   <<: *deploy-latest
 #   needs: [build-x86_64-pc-windows-gnu]
 #   variables:
 #     TARGET: x86_64-pc-windows-gnu
@@ -139,6 +205,12 @@ deploy-aarch64-linux-android:
   variables:
     TARGET: aarch64-linux-android
 
+deploy-latest-aarch64-linux-android:
+  <<: *deploy-latest
+  needs: [build-aarch64-linux-android]
+  variables:
+    TARGET: aarch64-linux-android
+
 # build-aarch64-unknown-linux-gnu:
 #   <<: *cross-build
 #   variables:
@@ -150,6 +222,12 @@ deploy-aarch64-linux-android:
 #   variables:
 #     TARGET: aarch64-unknown-linux-gnu
 
+# deploy-latest-aarch64-unknown-linux-gnu:
+#   <<: *deploy-latest
+#   needs: [build-aarch64-unknown-linux-gnu]
+#   variables:
+#     TARGET: aarch64-unknown-linux-gnu
+
 # build-aarch64-unknown-linux-musl:
 #   <<: *cross-build
 #   variables:
@@ -157,6 +235,12 @@ deploy-aarch64-linux-android:
 
 # deploy-aarch64-unknown-linux-musl:
 #   <<: *deploy
+#   needs: [build-aarch64-unknown-linux-musl]
+#   variables:
+#     TARGET: aarch64-unknown-linux-musl
+
+# deploy-latest-aarch64-unknown-linux-musl:
+#   <<: *deploy-latest
 #   needs: [build-aarch64-unknown-linux-musl]
 #   variables:
 #     TARGET: aarch64-unknown-linux-musl
