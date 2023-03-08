@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 use super::json::*;
 use super::api::*;
+use string_join::Join;
 use base64::prelude::*;
 
 pub struct DisplayParameters<'l> {
@@ -68,6 +69,10 @@ fn build_stream_display_request(p: &DisplayParameters) -> ClientRequest {
         let json_options = serde_json::to_string(&p.options).unwrap();
         let b64_options = BASE64_STANDARD.encode(json_options);
         req.set_header("X-Boomack-Options", b64_options);
+    }
+    if !p.presets.is_empty() {
+        let preset_list = ",".join(&p.presets);
+        req.set_header("X-Boomack-Presets", preset_list);
     }
     req
 }
