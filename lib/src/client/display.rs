@@ -8,6 +8,7 @@ pub struct DisplayParameters<'l> {
     pub panel: Option<&'l str>,
     pub slot: Option<&'l str>,
     pub content_type: Option<&'l str>,
+    pub title: Option<&'l str>,
     pub presets: Vec<&'l str>,
     pub options: JsonMap,
 }
@@ -28,6 +29,9 @@ fn init_display_request_body(p: &DisplayParameters) -> JsonMap {
     }
     if let Some(content_type) = p.content_type {
         set_json_str_value(&mut req, "type", content_type);
+    }
+    if let Some(title) = p.title {
+        set_json_str_value(&mut req, "title", title);
     }
     req
 }
@@ -73,6 +77,9 @@ fn build_stream_display_request(p: &DisplayParameters) -> ClientRequest {
     if !p.presets.is_empty() {
         let preset_list = ",".join(&p.presets);
         req.set_header("X-Boomack-Presets", preset_list);
+    }
+    if let Some(title) = p.title {
+        req.set_header("X-Boomack-Title", urlencoding::encode(title));
     }
     req
 }

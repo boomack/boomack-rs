@@ -23,5 +23,6 @@ string-join = "0.1"
 lazy_static = "1"
 debug-ignore = "1"
 base64 = "0.21"
+urlencoding = "2"
 http-types = { version = "2" }
 ureq = { version = "2", features = ["json", "charset", "native-certs"] }
