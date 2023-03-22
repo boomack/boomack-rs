@@ -4,6 +4,7 @@ pub fn default_media_types() -> Vec<MediaTypeMapping> {
     Vec::from([
         // text types
         MediaTypeMapping::new("*.txt", "text/plain"),
+        MediaTypeMapping::new("*.log", "text/plain"),
 
         // markdown types for plugin core-markdown
         MediaTypeMapping::new("*.md", "text/markdown"),
