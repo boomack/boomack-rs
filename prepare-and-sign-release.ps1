@@ -1,6 +1,15 @@
 $ErrorActionPreference = 'Stop'
 $TimeServer = "http://timestamp.sectigo.com"
 
+$version = Get-Content "$PSScriptRoot\Cargo.toml" `
+    | Where-Object { $_ -like "version = `"*`"" } `
+    | ForEach-Object { $_ -match "^version\s*=\s*`"(?<Version>[0-9\.]+)`"$" | Out-Null; $Matches.Version }
+
+if (!$version) {
+    Write-Warning "No version found in Cargo.toml"
+    exit 1
+}
+
 $signToolSearchPath = "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe"
 
 [string]$signtool = Get-ChildItem $signToolSearchPath -ErrorAction SilentlyContinue `
@@ -53,7 +62,11 @@ $jobs = @(
 
 Write-Output "Signing and zipping EXE files..."
 $releaseRoot = "$PSScriptRoot\release"
+$versionDir = "$releaseRoot\v${version}"
+$latestDir = "$releaseRoot\latest"
 if (!(Test-Path $releaseRoot)) { mkdir $releaseRoot -Force | Out-Null }
+if (!(Test-Path $versionDir)) { mkdir $versionDir -Force | Out-Null }
+if (!(Test-Path $latestDir)) { mkdir $latestDir -Force | Out-Null }
 foreach ($exe in $jobs) {
     if (!(Test-Path $exe.src)) {
         Write-Warning "Could not find '$($exe.src)'"
@@ -63,7 +76,7 @@ foreach ($exe in $jobs) {
     $releaseDir = "$releaseRoot\$($exe.arch)"
     if (!(Test-Path $releaseDir)) { mkdir $releaseDir -Force | Out-Null }
     $releaseFile = "$releaseDir\boom.exe"
-    $releaseZip = "$releaseRoot\boom_$($exe.arch).zip"
+    $releaseZip = "$versionDir\boom_$($exe.arch).zip"
 
     if (Test-Path $releaseFile) { Remove-Item $releaseFile }
     if (Test-Path $releaseZip) { Remove-Item $releaseZip }
@@ -79,4 +92,7 @@ foreach ($exe in $jobs) {
     }
 
     Compress-Archive -Path $releaseFile -DestinationPath $releaseZip -CompressionLevel Optimal
+
+    $latestZip = "$latestDir\boom_$($exe.arch).zip"
+    Copy-Item $releaseZip $latestZip -Force
 }
