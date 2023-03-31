@@ -1,6 +1,10 @@
-use serde::{Serialize};
+//! Structures and functions to create
+//! [`ClientRequest`](../api/struct.ClientRequest.html) instances
+//! for managing panels
+
+use serde::Serialize;
 use super::json::{JsonMap, to_json_map};
-use super::api::{ClientRequest};
+use super::api::ClientRequest;
 
 pub fn get_panel_ids_request() -> ClientRequest {
     ClientRequest::get(format!("panels"))
@@ -26,11 +30,19 @@ pub fn clear_panel_request(panel_id: Option<&str>) -> ClientRequest {
         panel_id.unwrap_or("default")))
 }
 
+/// Parameters for exporting an individual panel
+/// as HTML file to the filesystem of the Boomack Server.
 #[derive(Serialize)]
 pub struct PanelExportParameters<'l> {
+    /// A relative path to the target folder of the export.
+    /// The path is always relative to the root export folder,
+    /// configured in the Boomack Server.
     pub path: Option<&'l str>,
+    /// The target filename without extensions
     pub name: Option<&'l str>,
+    /// The theme to use during export
     pub theme: Option<&'l str>,
+    /// A static CSS zoom factor for the export (1.0 = 100%)
     pub zoom: Option<f32>,
 }
 
@@ -41,11 +53,18 @@ pub fn export_panel_request(panel_id: Option<&str>, p: PanelExportParameters) ->
     req
 }
 
+/// Parameters for exporting all panels
+/// as HTML files to the filesystem of the Boomack Server.
 #[derive(Serialize)]
 pub struct AllPanelExportParameters<'l> {
-    pub theme: Option<&'l str>,
-    pub zoom: Option<f32>,
+    /// A relative path to the target folder of the export.
+    /// The path is always relative to the root export folder,
+    /// configured in the Boomack Server.
     pub path: Option<&'l str>,
+    // The theme to use during export
+    pub theme: Option<&'l str>,
+    // A static CSS zoom factor for the export (1.0 = 100%)
+    pub zoom: Option<f32>,
 }
 
 pub fn export_all_panels_request(p: AllPanelExportParameters)

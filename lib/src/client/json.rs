@@ -1,3 +1,6 @@
+//! Helpers for handling dynamic or extensible data structures
+//! and converting them from and into JSON
+
 pub type JVal = serde_json::Value;
 pub type JMap<T> = serde_json::Map<String, T>;
 

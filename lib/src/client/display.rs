@@ -1,15 +1,27 @@
+//! Structures and functions to create
+//! [`ClientRequest`](../api/struct.ClientRequest.html) instances
+//! for making display requests
+
 use std::path::PathBuf;
 use super::json::*;
 use super::api::*;
 use string_join::Join;
 use base64::prelude::*;
 
+/// Display parameters contain all information
+/// for a display request, except the actual content.
 pub struct DisplayParameters<'l> {
+    /// The target panel ID
     pub panel: Option<&'l str>,
+    /// The target slot ID
     pub slot: Option<&'l str>,
+    /// The media type of the content
     pub content_type: Option<&'l str>,
+    /// The display request title
     pub title: Option<&'l str>,
+    /// A vector with preset IDs
     pub presets: Vec<&'l str>,
+    /// A JSON map with display options
     pub options: JsonMap,
 }
 
@@ -42,12 +54,14 @@ fn build_display_json_request(body: JsonMap) -> ClientRequest {
     req
 }
 
+/// Create a display request with a string as `text` content.
 pub fn display_text_request(p: &DisplayParameters, text: &str) -> ClientRequest {
     let mut body = init_display_request_body(p);
     set_json_str_value(&mut body, "text", text);
     build_display_json_request(body)
 }
 
+/// Create a display request with an URL as `src` content.
 pub fn display_url_request(p: &DisplayParameters, url: &str) -> ClientRequest {
     let mut body = init_display_request_body(p);
     set_json_str_value(&mut body, "src", url);
@@ -84,12 +98,14 @@ fn build_stream_display_request(p: &DisplayParameters) -> ClientRequest {
     req
 }
 
+/// Create a streaming display request with a file as content.
 pub fn display_file_request(p: &DisplayParameters, filename: &str) -> ClientRequest {
     let mut req = build_stream_display_request(p);
     req.set_file_body(PathBuf::from(filename));
     req
 }
 
+/// Create a streaming display request with data from STDIN as content.
 pub fn display_stdin_request(p: &DisplayParameters) -> ClientRequest {
     let mut req = build_stream_display_request(p);
     req.set_stdin_body();

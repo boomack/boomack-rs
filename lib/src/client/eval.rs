@@ -1,8 +1,15 @@
+//! Structures and functions to create
+//! [`ClientRequest`](../api/struct.ClientRequest.html) instances
+//! for making evaluation requests
+
 use std::path::PathBuf;
 use super::json::*;
 use super::api::*;
 
+/// Evaluation parameters contain all required information
+/// for the evaluation request, except the JavaScript code.
 pub struct EvalParameters<'l> {
+    /// Target panel ID
     pub panel: Option<&'l str>,
 }
 
@@ -21,6 +28,7 @@ fn build_eval_json_request(body: JsonMap) -> ClientRequest {
     req
 }
 
+/// Create an evaluation request with the JavaScript code in a string.
 pub fn eval_text_request(p: EvalParameters, text: &str)
     -> ClientRequest
 {
@@ -37,6 +45,7 @@ fn build_stream_eval_request(p: EvalParameters) -> ClientRequest
     req
 }
 
+/// Create an evaluation request with the JavaScript code in a file.
 pub fn eval_file_request(p: EvalParameters, filename: &str)
     -> ClientRequest
 {
@@ -45,6 +54,7 @@ pub fn eval_file_request(p: EvalParameters, filename: &str)
     req
 }
 
+/// Create an evaluation request with the JavaScript code read from STDIN.
 pub fn eval_stdin_request(p: EvalParameters)
     -> ClientRequest
 {

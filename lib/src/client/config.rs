@@ -1,10 +1,13 @@
+//! Structures and function for loading and merging
+//! the configuration for the HTTP client
+
 use std::cmp::Ordering;
 use std::str::FromStr;
 use std::iter::IntoIterator;
 use std::path::Path;
 use std::fs::read_to_string;
 use std::env::current_dir;
-use debug_ignore::{DebugIgnore};
+use debug_ignore::DebugIgnore;
 use lazy_static::lazy_static;
 use const_format::concatcp;
 use directories::BaseDirs;

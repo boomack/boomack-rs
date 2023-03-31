@@ -1,5 +1,9 @@
-use super::json::{JsonMap};
-use super::api::{ClientRequest};
+//! Functions to create
+//! [`ClientRequest`](../api/struct.ClientRequest.html) instances
+//! for managing Boomack actions.
+
+use super::json::JsonMap;
+use super::api::ClientRequest;
 
 pub fn get_action_ids_request() -> ClientRequest {
     ClientRequest::get(format!("actions"))

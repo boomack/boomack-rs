@@ -1,3 +1,7 @@
+//! Functions to create
+//! [`ClientRequest`](../api/struct.ClientRequest.html) instances
+//! for managing presets
+
 use super::json::{JsonMap};
 use super::api::{ClientRequest};
 
