@@ -229,6 +229,7 @@ fn mime_from_extension(ext: &str) -> Option<Mime> {
         "xml" | "xsd" | "xslt" => Some(Mime::from("text/xml")),
         "json" => Some(Mime::from("application/json")),
         "yaml" | "yml" => Some(Mime::from("application/yaml")),
+        "csv" => Some(Mime::from("text/csv")),
 
         // programming languages
         "css" => Some(Mime::from("text/css")),
