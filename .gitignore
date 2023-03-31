@@ -1,4 +1,5 @@
 /target
 /lib/target
+/example/target
 /release
 /*.pfx
