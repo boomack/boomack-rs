@@ -44,6 +44,14 @@ pub struct PanelExportParameters<'l> {
     pub theme: Option<&'l str>,
     /// A static CSS zoom factor for the export (1.0 = 100%)
     pub zoom: Option<f32>,
+    // Controls visibility of the logo from the panel header during export.
+    pub logo: Option<bool>,
+    // Control visibility of the panel header during export.
+    pub header: Option<bool>,
+    // Controls visibility of tools in slot toolbars during export.
+    pub tools: Option<bool>,
+    // Control visibility of slot toolbars during export.
+    pub toolbars: Option<bool>,
 }
 
 pub fn export_panel_request(panel_id: Option<&str>, p: PanelExportParameters) -> ClientRequest {
@@ -65,6 +73,14 @@ pub struct AllPanelExportParameters<'l> {
     pub theme: Option<&'l str>,
     // A static CSS zoom factor for the export (1.0 = 100%)
     pub zoom: Option<f32>,
+    // Controls visibility of the logo from the panel header during export.
+    pub logo: Option<bool>,
+    // Control visibility of the panel header during export.
+    pub header: Option<bool>,
+    // Controls visibility of tools in slot toolbars during export.
+    pub tools: Option<bool>,
+    // Control visibility of slot toolbars during export.
+    pub toolbars: Option<bool>,
 }
 
 pub fn export_all_panels_request(p: AllPanelExportParameters)

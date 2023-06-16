@@ -25,6 +25,10 @@ pub struct SlotExportParameters<'l> {
     pub theme: Option<&'l str>,
     /// A static CSS zoom factor for the export (1.0 = 100%)
     pub zoom: Option<f32>,
+    // Controls visibility of tools in the slot's toolbar during export.
+    pub tools: Option<bool>,
+    // Control visibility of the slot's toolbar during export.
+    pub toolbar: Option<bool>,
 }
 
 pub fn export_slot_request(panel_id: Option<&str>, slot_id: &str, p: SlotExportParameters) -> ClientRequest {
