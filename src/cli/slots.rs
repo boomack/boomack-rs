@@ -63,6 +63,14 @@ pub struct SlotExportArguments {
     #[clap(short = 'z', long = "zoom", value_name = "ZOOM",
         help = "A CSS zoom level for the HTML")]
     zoom: Option<f32>,
+
+    #[clap(long = "no-tools",
+        help = "Remove all tools from the slot's toolbar")]
+    no_tools: bool,
+
+    #[clap(long = "no-toolbar",
+        help = "Remove toolbar from the slot")]
+    no_toolbar: bool,
 }
 
 impl<'l> SlotExportArguments {
@@ -80,6 +88,8 @@ impl<'l> SlotExportArguments {
             name: self.filename.as_deref(),
             theme: self.theme.as_deref(),
             zoom: self.zoom,
+            tools: Some(!self.no_tools),
+            toolbar: Some(!self.no_toolbar),
         }
     }
 }

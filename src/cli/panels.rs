@@ -92,6 +92,22 @@ pub struct PanelExportArguments {
     #[clap(short = 'z', long = "zoom", value_name = "ZOOM",
         help = "A CSS zoom level for the HTML")]
     zoom: Option<f32>,
+
+    #[clap(long = "no-logo",
+        help = "Remove logo from panel header")]
+    no_logo: bool,
+
+    #[clap(long = "no-header",
+        help = "Remove panel header")]
+    no_header: bool,
+
+    #[clap(long = "no-tools",
+        help = "Remove all tools from slot toolbars")]
+    no_tools: bool,
+
+    #[clap(long = "no-toolbars",
+        help = "Remove toolbars from all slots")]
+    no_toolbars: bool,
 }
 
 impl<'l> PanelExportArguments {
@@ -101,6 +117,10 @@ impl<'l> PanelExportArguments {
             name: self.filename.as_deref(),
             theme: self.theme.as_deref(),
             zoom: self.zoom,
+            logo: Some(!self.no_logo),
+            header: Some(!self.no_header),
+            tools: Some(!self.no_tools),
+            toolbars: Some(!self.no_toolbars),
         }
     }
 }
