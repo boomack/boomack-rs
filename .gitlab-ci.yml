@@ -212,22 +212,22 @@ deploy-latest-aarch64-linux-android:
   variables:
     TARGET: aarch64-linux-android
 
-# build-aarch64-unknown-linux-gnu:
-#   <<: *cross-build
-#   variables:
-#     TARGET: aarch64-unknown-linux-gnu
+build-aarch64-unknown-linux-gnu:
+  <<: *cross-build
+  variables:
+    TARGET: aarch64-unknown-linux-gnu
 
-# deploy-aarch64-unknown-linux-gnu:
-#   <<: *deploy
-#   needs: [build-aarch64-unknown-linux-gnu]
-#   variables:
-#     TARGET: aarch64-unknown-linux-gnu
+deploy-aarch64-unknown-linux-gnu:
+  <<: *deploy
+  needs: [build-aarch64-unknown-linux-gnu]
+  variables:
+    TARGET: aarch64-unknown-linux-gnu
 
-# deploy-latest-aarch64-unknown-linux-gnu:
-#   <<: *deploy-latest
-#   needs: [build-aarch64-unknown-linux-gnu]
-#   variables:
-#     TARGET: aarch64-unknown-linux-gnu
+deploy-latest-aarch64-unknown-linux-gnu:
+  <<: *deploy-latest
+  needs: [build-aarch64-unknown-linux-gnu]
+  variables:
+    TARGET: aarch64-unknown-linux-gnu
 
 # build-aarch64-unknown-linux-musl:
 #   <<: *cross-build
