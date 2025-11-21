@@ -1,5 +1,5 @@
 use std::io::Write;
-use sysinfo::{SystemExt, ProcessExt};
+use sysinfo::{System, ProcessesToUpdate, ProcessRefreshKind, get_current_pid};
 use termcolor::{Buffer, BufferWriter, WriteColor, ColorSpec, Color};
 use http_types::Url;
 use boomack::client::json::pprint_json;
@@ -100,14 +100,18 @@ fn print_request_plain(cfg: &CliConfig, client_request: ClientRequest) -> IoResu
 }
 
 fn parent_exe() -> Option<String> {
-    if let Ok(pid) = sysinfo::get_current_pid() {
-        let mut sys = sysinfo::System::new();
-        sys.refresh_process(pid);
+    if let Ok(pid) = get_current_pid() {
+        let mut sys = System::new();
+        sys.refresh_processes_specifics(
+            ProcessesToUpdate::Some(&[pid]), false, ProcessRefreshKind::nothing());
         if let Some(proc) = sys.process(pid) {
             if let Some(parent_pid) = proc.parent() {
-                sys.refresh_process(parent_pid);
+                sys.refresh_processes_specifics(
+                    ProcessesToUpdate::Some(&[parent_pid]), false, ProcessRefreshKind::nothing());
                 if let Some(parent_proc) = sys.process(parent_pid) {
-                    return Some(String::from(parent_proc.exe().to_string_lossy()));
+                    if let Some(parent_path) = parent_proc.exe() {
+                        return Some(parent_path.to_string_lossy().to_string());
+                    }
                 }
             }
         }

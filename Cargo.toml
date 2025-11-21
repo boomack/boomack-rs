@@ -8,7 +8,7 @@ license = "MIT"
 readme = "src/README.md"
 homepage = "https://boomack.com"
 
-edition = "2021"
+edition = "2024"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -27,11 +27,11 @@ panic = "unwind" # unwind/abort (do not) show stack trace, using debug symbols
 boomack = { version = "0.4.0", path = "lib" }
 regex = "1"
 clap = { version = "4", features = ["derive", "unicode", "wrap_help"] }
-sysinfo = "0.28"
+sysinfo = "0.37"
 termcolor = "1"
 atty = "0.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 yaml-rust = "0.4"
 http-types = { version = "2" }
-notify = { version = "5", default-features = false }
+notify = { version = "8", default-features = false }
