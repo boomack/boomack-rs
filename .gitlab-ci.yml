@@ -194,6 +194,40 @@ deploy-latest-armv7-unknown-linux-gnueabihf:
 #   variables:
 #     TARGET: x86_64-pc-windows-gnu
 
+build-aarch64-unknown-linux-gnu:
+  <<: *cross-build
+  variables:
+    TARGET: aarch64-unknown-linux-gnu
+
+deploy-aarch64-unknown-linux-gnu:
+  <<: *deploy
+  needs: [build-aarch64-unknown-linux-gnu]
+  variables:
+    TARGET: aarch64-unknown-linux-gnu
+
+deploy-latest-aarch64-unknown-linux-gnu:
+  <<: *deploy-latest
+  needs: [build-aarch64-unknown-linux-gnu]
+  variables:
+    TARGET: aarch64-unknown-linux-gnu
+
+build-aarch64-unknown-linux-musl:
+  <<: *cross-build
+  variables:
+    TARGET: aarch64-unknown-linux-musl
+
+deploy-aarch64-unknown-linux-musl:
+  <<: *deploy
+  needs: [build-aarch64-unknown-linux-musl]
+  variables:
+    TARGET: aarch64-unknown-linux-musl
+
+deploy-latest-aarch64-unknown-linux-musl:
+  <<: *deploy-latest
+  needs: [build-aarch64-unknown-linux-musl]
+  variables:
+    TARGET: aarch64-unknown-linux-musl
+
 build-aarch64-linux-android:
   <<: *cross-build
   image: mastersign/docker-rust-cross:1.67
@@ -212,36 +246,20 @@ deploy-latest-aarch64-linux-android:
   variables:
     TARGET: aarch64-linux-android
 
-build-aarch64-unknown-linux-gnu:
+build-aarch64-apple-darwin:
   <<: *cross-build
+  image: mastersign/docker-rust-cross:1.67
   variables:
-    TARGET: aarch64-unknown-linux-gnu
+    TARGET: aarch64-apple-darwin
 
-deploy-aarch64-unknown-linux-gnu:
+deploy-aarch64-apple-darwin:
   <<: *deploy
-  needs: [build-aarch64-unknown-linux-gnu]
+  needs: [build-aarch64-apple-darwin]
   variables:
-    TARGET: aarch64-unknown-linux-gnu
+    TARGET: aarch64-apple-darwin
 
-deploy-latest-aarch64-unknown-linux-gnu:
+deploy-latest-aarch64-apple-darwin:
   <<: *deploy-latest
-  needs: [build-aarch64-unknown-linux-gnu]
+  needs: [build-aarch64-apple-darwin]
   variables:
-    TARGET: aarch64-unknown-linux-gnu
-
-# build-aarch64-unknown-linux-musl:
-#   <<: *cross-build
-#   variables:
-#     TARGET: aarch64-unknown-linux-musl
-
-# deploy-aarch64-unknown-linux-musl:
-#   <<: *deploy
-#   needs: [build-aarch64-unknown-linux-musl]
-#   variables:
-#     TARGET: aarch64-unknown-linux-musl
-
-# deploy-latest-aarch64-unknown-linux-musl:
-#   <<: *deploy-latest
-#   needs: [build-aarch64-unknown-linux-musl]
-#   variables:
-#     TARGET: aarch64-unknown-linux-musl
+    TARGET: aarch64-apple-darwin
