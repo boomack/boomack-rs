@@ -1,5 +1,5 @@
 default:
-  image: mastersign/docker-rust-cross:latest
+  image: mastersign/docker-rust-cross:1.91
   # Runners with the tag cross-rs must allow only one concurrent job
   # otherwise the builds conflict with each other
   tags: ['cross-rs']
