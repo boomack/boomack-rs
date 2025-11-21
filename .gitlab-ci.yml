@@ -28,12 +28,9 @@ stages:
 
 .deploy-template: &deploy
   stage: deploy
-  image: debian:11
+  image: mastersign/ftp:latest
   rules:
     - if: $CI_COMMIT_TAG
-  before_script:
-    - apt-get update
-    - apt-get install -y lftp
   script:
     - gzip --best ${BINARY_NAME}_${TARGET}${EXT}
     - sha256sum ${BINARY_NAME}_${TARGET}${EXT}.gz > ${BINARY_NAME}_${TARGET}${EXT}.gz.sha256
@@ -41,10 +38,9 @@ stages:
       echo "Uploading ${BINARY_NAME}_${TARGET}${EXT}.gz ${CI_COMMIT_TAG}
       to ${DOWNLOAD_FTP_USER}@${DOWNLOAD_FTP_HOST}"
     - >
-      lftp --norc
+      lftp
       -u ${DOWNLOAD_FTP_USER},${DOWNLOAD_FTP_PASSWORD}
-      -e "set ssl:verify-certificate false;
-      mkdir -p /fast-client-cli/${CI_COMMIT_TAG};
+      -e "mkdir -p /fast-client-cli/${CI_COMMIT_TAG};
       put ${BINARY_NAME}_${TARGET}${EXT}.gz -o /fast-client-cli/${CI_COMMIT_TAG}/;
       put ${BINARY_NAME}_${TARGET}${EXT}.gz.sha256 -o /fast-client-cli/${CI_COMMIT_TAG}/;
       quit"
@@ -64,10 +60,9 @@ stages:
       echo "Uploading ${BINARY_NAME}_${TARGET}${EXT}.gz ${CI_COMMIT_TAG}
       as latest to ${DOWNLOAD_FTP_USER}@${DOWNLOAD_FTP_HOST}"
     - >
-      lftp --norc
+      lftp
       -u ${DOWNLOAD_FTP_USER},${DOWNLOAD_FTP_PASSWORD}
-      -e "set ssl:verify-certificate false;
-      mkdir -p /fast-client-cli/latest;
+      -e "mkdir -p /fast-client-cli/latest;
       put ${BINARY_NAME}_${TARGET}${EXT}.gz -o /fast-client-cli/latest/;
       put ${BINARY_NAME}_${TARGET}${EXT}.gz.sha256 -o /fast-client-cli/latest/;
       quit"
