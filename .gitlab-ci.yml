@@ -230,7 +230,6 @@ deploy-latest-aarch64-unknown-linux-musl:
 
 build-aarch64-linux-android:
   <<: *cross-build
-  image: mastersign/docker-rust-cross:1.67
   variables:
     TARGET: aarch64-linux-android
 
@@ -248,7 +247,6 @@ deploy-latest-aarch64-linux-android:
 
 build-aarch64-apple-darwin:
   <<: *cross-build
-  image: mastersign/docker-rust-cross:1.67
   variables:
     TARGET: aarch64-apple-darwin
 
