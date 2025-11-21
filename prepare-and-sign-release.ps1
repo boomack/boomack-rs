@@ -52,11 +52,11 @@ $pfxPassword = Read-Host -AsSecureString "PFX Password"
 $jobs = @(
     @{
         "arch" = "x86"
-        "src" = "$PSScriptRoot\target\i686-pc-windows-msvc\release\boom.exe"
+        "src" = "$PSScriptRoot\target\i686-pc-windows-msvc\release\bo.exe"
     }
     @{
         "arch" = "x64"
-        "src" = "$PSScriptRoot\target\x86_64-pc-windows-msvc\release\boom.exe"
+        "src" = "$PSScriptRoot\target\x86_64-pc-windows-msvc\release\bo.exe"
     }
 )
 
@@ -72,11 +72,12 @@ foreach ($exe in $jobs) {
         Write-Warning "Could not find '$($exe.src)'"
         exit 1
     }
+    $exeName = Split-Path -Path $exe.src -LeafBase
     Write-Output "- Architecture: $($exe.arch)"
     $releaseDir = "$releaseRoot\$($exe.arch)"
     if (!(Test-Path $releaseDir)) { mkdir $releaseDir -Force | Out-Null }
-    $releaseFile = "$releaseDir\boom.exe"
-    $releaseZip = "$versionDir\boom_$($exe.arch).zip"
+    $releaseFile = "$releaseDir\${exeName}.exe"
+    $releaseZip = "$versionDir\${exeName}_$($exe.arch).zip"
 
     if (Test-Path $releaseFile) { Remove-Item $releaseFile }
     if (Test-Path $releaseZip) { Remove-Item $releaseZip }
@@ -93,6 +94,6 @@ foreach ($exe in $jobs) {
 
     Compress-Archive -Path $releaseFile -DestinationPath $releaseZip -CompressionLevel Optimal
 
-    $latestZip = "$latestDir\boom_$($exe.arch).zip"
+    $latestZip = "$latestDir\${exeName}_$($exe.arch).zip"
     Copy-Item $releaseZip $latestZip -Force
 }
