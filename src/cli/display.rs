@@ -120,7 +120,7 @@ pub struct DisplaySubCommandArguments {
 }
 
 impl DisplaySubCommandArguments {
-    pub fn get_display_command(&self) -> DisplayCommand {
+    pub fn get_display_command(&self) -> DisplayCommand<'_> {
         DisplayCommand {
             location: self.location.as_deref(),
             auto_content: self.auto_content.as_deref(),
