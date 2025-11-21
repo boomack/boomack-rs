@@ -44,9 +44,9 @@ stages:
       lftp --norc
       -u ${DOWNLOAD_FTP_USER},${DOWNLOAD_FTP_PASSWORD}
       -e "set ssl:verify-certificate false;
-      mkdir -p /boom/${CI_COMMIT_TAG};
-      put ${BINARY_NAME}_${TARGET}${EXT}.gz -o /boom/${CI_COMMIT_TAG}/;
-      put ${BINARY_NAME}_${TARGET}${EXT}.gz.sha256 -o /boom/${CI_COMMIT_TAG}/;
+      mkdir -p /fast-client-cli/${CI_COMMIT_TAG};
+      put ${BINARY_NAME}_${TARGET}${EXT}.gz -o /fast-client-cli/${CI_COMMIT_TAG}/;
+      put ${BINARY_NAME}_${TARGET}${EXT}.gz.sha256 -o /fast-client-cli/${CI_COMMIT_TAG}/;
       quit"
       ${DOWNLOAD_FTP_HOST}
 
@@ -67,9 +67,9 @@ stages:
       lftp --norc
       -u ${DOWNLOAD_FTP_USER},${DOWNLOAD_FTP_PASSWORD}
       -e "set ssl:verify-certificate false;
-      mkdir -p /boom/latest;
-      put ${BINARY_NAME}_${TARGET}${EXT}.gz -o /boom/latest/;
-      put ${BINARY_NAME}_${TARGET}${EXT}.gz.sha256 -o /boom/latest/;
+      mkdir -p /fast-client-cli/latest;
+      put ${BINARY_NAME}_${TARGET}${EXT}.gz -o /fast-client-cli/latest/;
+      put ${BINARY_NAME}_${TARGET}${EXT}.gz.sha256 -o /fast-client-cli/latest/;
       quit"
       ${DOWNLOAD_FTP_HOST}
 
