@@ -245,19 +245,21 @@ deploy-latest-aarch64-linux-android:
   variables:
     TARGET: aarch64-linux-android
 
-build-aarch64-apple-darwin:
-  <<: *cross-build
-  variables:
-    TARGET: aarch64-apple-darwin
+# Rust Cross does not support target aarch64-apple-darwin
 
-deploy-aarch64-apple-darwin:
-  <<: *deploy
-  needs: [build-aarch64-apple-darwin]
-  variables:
-    TARGET: aarch64-apple-darwin
+# build-aarch64-apple-darwin:
+#   <<: *cross-build
+#   variables:
+#     TARGET: aarch64-apple-darwin
 
-deploy-latest-aarch64-apple-darwin:
-  <<: *deploy-latest
-  needs: [build-aarch64-apple-darwin]
-  variables:
-    TARGET: aarch64-apple-darwin
+# deploy-aarch64-apple-darwin:
+#   <<: *deploy
+#   needs: [build-aarch64-apple-darwin]
+#   variables:
+#     TARGET: aarch64-apple-darwin
+
+# deploy-latest-aarch64-apple-darwin:
+#   <<: *deploy-latest
+#   needs: [build-aarch64-apple-darwin]
+#   variables:
+#     TARGET: aarch64-apple-darwin
