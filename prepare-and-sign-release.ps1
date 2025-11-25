@@ -1,4 +1,9 @@
 $ErrorActionPreference = 'Stop'
+
+if ($Host.Version.Major -lt 7) {
+    Write-Error "Need at least PowerShell 7.0."
+}
+
 $TimeServer = "http://timestamp.sectigo.com"
 
 $version = Get-Content "$PSScriptRoot\Cargo.toml" `
